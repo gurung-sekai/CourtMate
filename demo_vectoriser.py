@@ -19,5 +19,5 @@ query = "book badminton"
 
 print(f"User query: {query}\n")
 
-for document, score in vectoriser.search(query):
-    print(f"{score:.3f} - {document}")
+for index, score in vectoriser.search(query):
+    print(f"{score:.3f} - {documents[index]}")
