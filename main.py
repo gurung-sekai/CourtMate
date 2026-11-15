@@ -4,27 +4,44 @@
 import re
 from pathlib import Path
 
-from engine.intent_matcher import IntentMatcher
-
+from engine.intent_matcher import IntentMatcher 
+from engine.qa_retriever import QARetriever
 
 # Recognise clear name statements without treating every
 # sentence containing "I am" as a person's name.
 NAME_PATTERN = re.compile(
+    r"(?:(?:hi|hello|hey)[!,.]?\s+)?"
     r"(?:my name is|call me)\s+"
     r"([A-Za-z]+(?:[-'][A-Za-z]+)*"
     r"(?:\s+[A-Za-z]+(?:[-'][A-Za-z]+)*)?)[.!]?",
     re.IGNORECASE
 )
 
+# Reject common commands and negations mistaken for names.
+INVALID_NAME_WORDS = {
+    "later", "back", "tomorrow", "today", "tonight", "now",
+    "not", "important", "please", "again", "soon",
+    "tennis", "badminton", "booking", "court"
+}
+
+# Only explicit farewell commands can end a session.
+EXIT_PHRASES = {
+    "quit", "exit", "goodbye", "bye",
+    "see you later", "talk to you later", "i'm done for now"
+}
+
 
 def extract_name(message: str) -> str | None:
-    """Find a name when the user explicitly provides one."""
+    """Recognise a name without confusing it with a command."""
     match = NAME_PATTERN.fullmatch(message.strip())
+    if not match:
+        return None
 
-    if match:
-        return match.group(1)
+    candidate = match.group(1)
+    if any(word.casefold() in INVALID_NAME_WORDS for word in candidate.split()):
+        return None
 
-    return None
+    return candidate.title()
 
 
 def small_talk_response(message: str) -> str:
@@ -63,10 +80,10 @@ def respond(intent: str, message: str, name: str | None) -> str:
 
     if intent == "HELP":
         return (
-            "I can recognise requests to book, check, change, view "
-            "and cancel sports courts. Booking transactions are "
-            "not available in this prototype yet. "
-            "You can also tell me your name or ask for help."
+            "I can answer general knowledge questions using my QA dataset, "
+            "remember your name, and recognise sports booking requests. "
+            "Booking transactions are not available yet. "
+            "You can also say 'hello' or ask 'what is my name?'."
         )
 
     if intent == "SMALL_TALK":
@@ -106,7 +123,17 @@ def main() -> None:
     project_folder = Path(__file__).resolve().parent
     intents_file = project_folder / "domain" / "intents.json"
 
-    matcher = IntentMatcher(intents_file)
+
+    # Load the QA dataset so CourtMate can answer general questions from user. 
+    dataset_file = project_folder / "data" / "COMP3074-CW1-Dataset.csv"
+    qa_retriever = QARetriever(dataset_file)
+
+    # General questions help reduce misleading matches on words like "what".
+    matcher = IntentMatcher(
+        intents_file,
+        background_questions=[row["Question"] for row in qa_retriever.records]
+    )
+
 
     # Remember the user's name for the current session.
     name: str | None = None
@@ -126,6 +153,11 @@ def main() -> None:
             print("CourtMate: Please enter a message.")
             continue
 
+        # Never end a session because of a fuzzy intent match.
+        if message.casefold().strip(" .!?") in EXIT_PHRASES:
+            print(f"CourtMate: Goodbye, {name or 'friend'}!")
+            break
+
         # Explicit name statements take priority over intent matching.
         provided_name = extract_name(message)
 
@@ -137,10 +169,17 @@ def main() -> None:
         result = matcher.predict(message)
 
         if result.status == "unknown":
-            print(
-                "CourtMate: Sorry, I didn't understand that. "
-                "Try asking for help."
-            )
+            # Try question answering when no known intent was found.
+            qa_result = qa_retriever.search(message)
+
+            if qa_result is not None:
+                print(f"CourtMate: {qa_result.answer}")
+            else:
+                print(
+                    "CourtMate: Sorry, I couldn't find an answer. "
+                    "Try asking for help."
+                )
+
             continue
 
         if result.status == "ambiguous":
@@ -153,8 +192,8 @@ def main() -> None:
             continue
 
         if result.intent == "GOODBYE":
-            print(f"CourtMate: Goodbye, {name or 'friend'}!")
-            break
+            print("CourtMate: If you'd like to leave, say 'goodbye' or 'exit'.")
+            continue
 
         response = respond(result.intent, message, name)
         print(f"CourtMate: {response}")

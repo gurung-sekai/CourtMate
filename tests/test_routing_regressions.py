@@ -1,0 +1,90 @@
+"""Regression tests for routing, identity and safe session endings."""
+
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from unittest.mock import patch
+
+from engine.intent_matcher import IntentMatcher
+from engine.qa_retriever import QARetriever
+from main import extract_name, main
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class TestRoutingRegressions(unittest.TestCase):
+    """Prevent known mistakes from returning as the chatbot grows."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.qa = QARetriever(ROOT / "data" / "COMP3074-CW1-Dataset.csv")
+        cls.matcher = IntentMatcher(
+            ROOT / "domain" / "intents.json",
+            background_questions=[row["Question"] for row in cls.qa.records]
+        )
+
+    def test_general_questions_reach_qa(self):
+        """General knowledge must not be mistaken for a user intent."""
+        for question in (
+            "What are stocks and bonds?",
+            "What continent is Australia?"
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(
+                    self.matcher.predict(question).status,
+                    "unknown"
+                )
+                self.assertIsNotNone(self.qa.search(question))
+
+    def test_general_question_hijack_rate(self):
+        """Check misrouting across distinct questions in the lab dataset."""
+        questions = {row["Question"] for row in self.qa.records}
+        hijacked = sum(
+            self.matcher.predict(question).status != "unknown"
+            for question in questions
+        )
+        self.assertLess(hijacked / len(questions), 0.02)
+
+    def test_name_validation(self):
+        """Commands and negations must not be stored as names."""
+        for phrase in (
+            "call me back", "call me later", "call me tomorrow",
+            "my name is not important"
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(extract_name(phrase))
+        self.assertEqual(extract_name("Hi, my name is james"), "James")
+
+    def test_fuzzy_goodbye_does_not_end_session(self):
+        """Only explicit farewell commands may close the chatbot."""
+        output = StringIO()
+        with patch("builtins.input", side_effect=["i quit tennis", "help", "exit"]):
+            with redirect_stdout(output):
+                main()
+        text = output.getvalue()
+        self.assertIn("I can answer general knowledge questions", text)
+        self.assertIn("Goodbye", text)
+
+    def test_checkpoint_dialogue(self):
+        """All core checkpoint prompts work together."""
+        output = StringIO()
+        messages = [
+            "hello", "my name is James", "what is my name",
+            "how are you", "what can you do", "what are stocks and bonds?",
+            "exit"
+        ]
+        with patch("builtins.input", side_effect=messages):
+            with redirect_stdout(output):
+                main()
+        text = output.getvalue()
+        self.assertIn("Nice to meet you, James", text)
+        self.assertIn("Your name is James", text)
+        self.assertIn("I'm doing well", text)
+        self.assertIn("Bonds and stocks are both securities", text)
+        self.assertIn("Goodbye, James", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

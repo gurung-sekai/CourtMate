@@ -1,4 +1,3 @@
-
 """Tests for CourtMate's intent recognition."""
 
 import unittest
