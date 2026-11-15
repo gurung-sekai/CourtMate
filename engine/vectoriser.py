@@ -52,6 +52,9 @@ class TfidfVectoriser:
 
     def fit(self, documents: Sequence[str]) -> "TfidfVectoriser":
         """Learn how common each term is across the documents."""
+        if isinstance(documents, str):
+            raise TypeError("Pass a collection of documents, not a single string.")
+
         if not documents:
             raise ValueError("At least one document is required.")
 
@@ -87,6 +90,9 @@ class TfidfVectoriser:
     
     def transform(self, texts: Sequence[str]) -> list[dict[str, float]]:
         """Convert text into TF-IDF weights using learned IDF values."""
+        if isinstance(texts, str):
+            raise TypeError("Pass a collection of texts, not a single string.")
+
         if not self._fitted:
             raise RuntimeError("Fit the vectoriser before transforming text.")
 
@@ -142,10 +148,13 @@ class TfidfVectoriser:
         # Apply the cosine similarity formula from Lab 1.
         return dot_product / (magnitude_a * magnitude_b)
 
-    def search(self, query: str, top_k: int = 3) -> list[tuple[str, float]]:
-        """Find the training documents most similar to the query."""
+    def search(self, query: str, top_k: int = 3) -> list[tuple[int, float]]:
+        """Find the indices and scores of the closest documents."""
         if not self._fitted:
             raise RuntimeError("Fit the vectoriser before searching.")
+
+        if not isinstance(query, str):
+            raise TypeError("The query must be a string.")
 
         if top_k < 1:
             raise ValueError("top_k must be at least 1.")
@@ -156,12 +165,12 @@ class TfidfVectoriser:
 
         results = []
 
-        # Compare the query against every training document.
-        for document, vector in zip(self.documents_, document_vectors):
+        # Keep document positions so the caller can look up intent labels.
+        for index, vector in enumerate(document_vectors):
             score = self.cosine_similarity(query_vector, vector)
 
             if score > 0:
-                results.append((document, score))
+                results.append((index, score))
 
         # Show the strongest matches first.
         results.sort(key=lambda result: result[1], reverse=True)
