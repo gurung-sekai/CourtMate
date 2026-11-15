@@ -1,0 +1,135 @@
+
+{
+  "intents": [
+    {
+      "name": "GREETING",
+      "examples": [
+        "hello",
+        "hi",
+        "hey",
+        "good morning",
+        "good afternoon",
+        "good evening",
+        "hello courtmate",
+        "hi there"
+      ]
+    },
+    {
+      "name": "SMALL_TALK",
+      "examples": [
+        "how are you",
+        "how is your day",
+        "thank you",
+        "thanks for your help",
+        "are you a robot",
+        "who made you",
+        "nice to meet you",
+        "that's great"
+      ]
+    },
+    {
+      "name": "GOODBYE",
+      "examples": [
+        "goodbye",
+        "bye",
+        "see you later",
+        "talk to you later",
+        "that's all thanks",
+        "i'm done for now",
+        "exit",
+        "quit"
+      ]
+    },
+    {
+      "name": "HELP",
+      "examples": [
+        "help",
+        "what can you do",
+        "how does this work",
+        "show me the options",
+        "what services do you offer",
+        "how do i use courtmate",
+        "i need some help",
+        "what can i ask you"
+      ]
+    },
+    {
+      "name": "GET_NAME",
+      "examples": [
+        "what is my name",
+        "do you know my name",
+        "can you tell me my name",
+        "who am i",
+        "have you remembered my name",
+        "what did i tell you to call me",
+        "remind me of my name",
+        "what name do you have for me"
+      ]
+    },
+    {
+      "name": "BOOK",
+      "examples": [
+        "book a court",
+        "i want to book badminton",
+        "reserve a tennis court",
+        "can i book a court for tomorrow",
+        "i'd like to make a reservation",
+        "schedule badminton for friday",
+        "i need a tennis court at six",
+        "let me reserve a badminton court"
+      ]
+    },
+    {
+      "name": "AVAILABILITY",
+      "examples": [
+        "are any badminton courts free",
+        "check court availability",
+        "is there a tennis court available tomorrow",
+        "what times are open for badminton",
+        "any free slots at six",
+        "can you check availability on friday",
+        "are courts available tonight",
+        "show available tennis times"
+      ]
+    },
+    {
+      "name": "VIEW_BOOKINGS",
+      "examples": [
+        "show my bookings",
+        "what have i booked",
+        "view my reservations",
+        "list my upcoming court bookings",
+        "do i have any bookings",
+        "show my booking details",
+        "when is my next booking",
+        "find my reservation"
+      ]
+    },
+    {
+      "name": "MODIFY_BOOKING",
+      "examples": [
+        "change my booking time",
+        "move my tennis reservation to friday",
+        "reschedule my court booking",
+        "can i change my court to badminton",
+        "edit my booking",
+        "switch my reservation to tomorrow",
+        "make my booking an hour later",
+        "update the time of my reservation"
+      ]
+    },
+    {
+      "name": "CANCEL_BOOKING",
+      "examples": [
+        "cancel my booking",
+        "delete my reservation",
+        "i need to cancel my tennis court",
+        "can you cancel my booking",
+        "remove my court reservation",
+        "i want to call off my booking",
+        "cancel the badminton slot i reserved",
+        "please cancel my court hire"
+      ]
+    }
+  ]
+}
