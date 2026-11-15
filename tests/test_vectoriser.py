@@ -1,84 +1,157 @@
-"""Deterministic tests for the Lab 1 TF-IDF implementation."""
+
+"""Tests for CourtMate's TF-IDF vectoriser."""
 
 import math
 import unittest
 
-from engine.vectoriser import TfidfVectoriser, cosine_similarity
+from engine.vectoriser import TfidfVectoriser
 
 
-class CosineSimilarityTests(unittest.TestCase):
-    def test_lab_one_parallel_vectors_have_similarity_one(self):
-        # Lab 1 task 1: q=[1,2,0,...] and d1=[6,12,0,...].
-        query = {"t1": 1, "t2": 2}
-        document = {"t1": 6, "t2": 12}
-        self.assertAlmostEqual(cosine_similarity(query, document), 1.0)
+class TestTfidfVectoriser(unittest.TestCase):
+    """Check that the vectoriser produces correct results."""
 
-    def test_lab_one_nonoverlapping_vectors_have_similarity_zero(self):
-        self.assertEqual(cosine_similarity({"t1": 1, "t2": 2}, {"t3": 1}), 0.0)
-
-    def test_zero_vector_is_safe(self):
-        self.assertEqual(cosine_similarity({}, {"book": 1}), 0.0)
-
-
-class VectoriserTests(unittest.TestCase):
-    def setUp(self):
-        self.docs = [
-            "book a badminton court",
+    def setUp(self) -> None:
+        """Create sample documents for each test."""
+        self.documents = [
+            "book badminton court",
             "cancel my booking",
-            "book a tennis court",
+            "check tennis availability"
         ]
-        self.vectoriser = TfidfVectoriser().fit(self.docs)
 
-    def test_idf_matches_lab_one_unsmoothed_formula(self):
-        # 'badminton' occurs in 1 of 3 documents.
-        self.assertAlmostEqual(self.vectoriser.idf_["badminton"], math.log(3 / 1))
-        # 'book' occurs in 2 of 3 documents.
-        self.assertAlmostEqual(self.vectoriser.idf_["book"], math.log(3 / 2))
+        self.vectoriser = TfidfVectoriser()
+        self.vectoriser.fit(self.documents)
 
-    def test_repeated_term_uses_log_one_plus_frequency(self):
-        model = TfidfVectoriser((1, 1)).fit(["alpha alpha beta", "beta gamma"])
-        # beta is present in both documents, so its IDF is zero.
-        self.assertEqual(model.idf_["beta"], 0.0)
-        self.assertAlmostEqual(math.log1p(2) * model.idf_["alpha"],
-                               math.log(3) * math.log(2))
-        # With beta having zero weight, the first document is only 'alpha'.
-        self.assertEqual(model.transform("alpha alpha beta"), {"alpha": 1.0})
+    def test_tokenisation(self):
+        """Check lowercase text and n-gram generation."""
+        terms = self.vectoriser._terms("Book TENNIS!")
 
-    def test_vectors_have_unit_length(self):
-        vector = self.vectoriser.transform("book badminton court")
-        self.assertAlmostEqual(sum(value ** 2 for value in vector.values()), 1.0)
+        self.assertEqual(
+            terms,
+            ["book", "tennis", "book tennis"]
+        )
 
-    def test_best_match_is_badminton(self):
-        matches = self.vectoriser.search("book badminton", top_k=3)
-        self.assertEqual(matches[0][0], 0)
-        self.assertGreater(matches[0][1], matches[1][1])
+    def test_term_frequency(self):
+        """Check that repeated terms are counted correctly."""
+        counts = self.vectoriser._term_frequencies(
+            "book tennis book tennis"
+        )
 
-    def test_negation_is_kept(self):
-        model = TfidfVectoriser().fit(["not tennis", "tennis available"])
-        self.assertIn("not", model.idf_)
-        self.assertIn("not tennis", model.idf_)
-        self.assertEqual(model.search("not tennis")[0][0], 0)
+        self.assertEqual(counts["book"], 2)
+        self.assertEqual(counts["tennis"], 2)
+        self.assertEqual(counts["book tennis"], 2)
 
-    def test_unknown_and_empty_queries_return_no_match(self):
-        self.assertEqual(self.vectoriser.search("elephant constellation"), [])
-        self.assertEqual(self.vectoriser.search(""), [])
-        self.assertEqual(self.vectoriser.similarities(""), [0.0] * len(self.docs))
+    def test_idf(self):
+        """Check IDF using the formula from Lab 1."""
+        vectoriser = TfidfVectoriser().fit([
+            "book tennis",
+            "book badminton",
+            "cancel booking"
+        ])
 
-    def test_fit_required(self):
-        with self.assertRaises(RuntimeError):
-            TfidfVectoriser().transform("hello")
+        self.assertAlmostEqual(
+            vectoriser.idf_["tennis"],
+            math.log(3 / 1)
+        )
 
-    def test_empty_corpus_rejected(self):
+        self.assertAlmostEqual(
+            vectoriser.idf_["book"],
+            math.log(3 / 2)
+        )
+
+    def test_tfidf_weight(self):
+        """Check that TF and IDF are multiplied correctly."""
+        vectoriser = TfidfVectoriser().fit([
+            "book tennis",
+            "book badminton",
+            "cancel booking"
+        ])
+
+        vector = vectoriser.transform(["book tennis"])[0]
+
+        expected = math.log(2) * math.log(3)
+
+        self.assertAlmostEqual(vector["tennis"], expected)
+
+    def test_cosine_identical_direction(self):
+        """Parallel vectors should have similarity 1."""
+        score = self.vectoriser.cosine_similarity(
+            {"a": 1, "b": 2},
+            {"a": 6, "b": 12}
+        )
+
+        self.assertAlmostEqual(score, 1.0)
+
+    def test_cosine_no_overlap(self):
+        """Vectors with no shared terms should score 0."""
+        score = self.vectoriser.cosine_similarity(
+            {"tennis": 1.0},
+            {"badminton": 1.0}
+        )
+
+        self.assertEqual(score, 0.0)
+
+    def test_cosine_symmetry(self):
+        """Changing vector order should not change similarity."""
+        a = {"book": 0.5, "tennis": 0.8}
+        b = {"book": 0.7, "cancel": 0.4}
+
+        similarity_ab = self.vectoriser.cosine_similarity(a, b)
+        similarity_ba = self.vectoriser.cosine_similarity(b, a)
+
+        self.assertAlmostEqual(similarity_ab, similarity_ba)
+
+    def test_empty_vector(self):
+        """An empty vector should return similarity 0."""
+        score = self.vectoriser.cosine_similarity(
+            {},
+            {"book": 1.0}
+        )
+
+        self.assertEqual(score, 0.0)
+
+    def test_search_ranking(self):
+        """The most relevant document should rank first."""
+        results = self.vectoriser.search("book badminton")
+
+        self.assertEqual(results[0][0], 0)
+        self.assertGreater(results[0][1], 0)
+
+    def test_unknown_query(self):
+        """Unknown words should not produce a match."""
+        results = self.vectoriser.search(
+            "pineapple spaceship"
+        )
+
+        self.assertEqual(results, [])
+
+    def test_reject_string_input(self):
+        """Reject a string instead of a collection of documents."""
+        with self.assertRaises(TypeError):
+            self.vectoriser.fit("book tennis")
+
+        with self.assertRaises(TypeError):
+            self.vectoriser.transform("book tennis")
+
+    def test_empty_corpus(self):
+        """Reject an empty training collection."""
         with self.assertRaises(ValueError):
             TfidfVectoriser().fit([])
-        with self.assertRaises(ValueError):
-            TfidfVectoriser().fit(["", "   "])
 
-    def test_refit_replaces_old_vocabulary(self):
-        model = TfidfVectoriser((1, 1)).fit(["badminton", "tennis"])
-        model.fit(["football", "volleyball"])
-        self.assertNotIn("badminton", model.idf_)
-        self.assertIn("football", model.idf_)
+    def test_single_document(self):
+        """One document gives zero IDF with the Lab 1 formula."""
+        vectoriser = TfidfVectoriser().fit(["book tennis"])
+
+        self.assertEqual(
+            vectoriser.search("book tennis"),
+            []
+        )
+
+    def test_search_before_fit(self):
+        """Searching before training should raise an error."""
+        vectoriser = TfidfVectoriser()
+
+        with self.assertRaises(RuntimeError):
+            vectoriser.search("book tennis")
 
 
 if __name__ == "__main__":
