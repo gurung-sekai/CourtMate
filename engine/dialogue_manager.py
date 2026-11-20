@@ -2,6 +2,7 @@
 """Manages CourtMate's conversation flow and session state."""
 
 from dataclasses import dataclass
+import re
 
 from engine.identity import extract_name
 from engine.intent_matcher import IntentMatcher
@@ -9,6 +10,14 @@ from engine.interpretation import Interpretation
 from engine.nlg import respond
 from engine.qa_retriever import QARetriever
 from engine.session import SessionState
+
+
+# A reference such as "the first one" needs a preceding question.
+# Until pending-question tracking exists, do not send it to general QA.
+CONTEXT_REFERENCE = re.compile(
+    r"(?:the\\s+)?(?:first|second|third|last)(?:\\s+(?:one|option))?",
+    re.IGNORECASE,
+)
 
 
 EXIT_PHRASES = {
@@ -86,6 +95,15 @@ class DialogueManager:
                     name=provided_name
                 ),
                 action="set_name"
+            )
+
+        # Context-dependent references cannot be answered without dialogue state.
+        # The pending-question resolver will replace this guard in Phase 4.2.
+        if CONTEXT_REFERENCE.fullmatch(message.strip(" .!?")):
+            return DialogueTurn(
+                response="Which option are you referring to? Please tell me what you'd like to do.",
+                interpretation=Interpretation(text=message, kind="unknown"),
+                action="fallback",
             )
 
         # Future: handle an active booking frame before intent matching.
