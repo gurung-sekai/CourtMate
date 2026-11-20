@@ -6,7 +6,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from engine.intent_matcher import IntentMatcher
+from engine.matcher_factory import build_matcher
 from engine.qa_retriever import QARetriever
 from main import extract_name, main
 
@@ -19,10 +19,21 @@ class TestRoutingRegressions(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.qa = QARetriever(ROOT / "data" / "COMP3074-CW1-Dataset.csv")
-        cls.matcher = IntentMatcher(
-            ROOT / "domain" / "intents.json",
-            background_questions=[row["Question"] for row in cls.qa.records]
+        """Use the same intent configuration as production."""
+        cls.qa = QARetriever(
+            ROOT / "data" / "COMP3074-CW1-Dataset.csv"
+        )
+        cls.matcher = build_matcher(ROOT, cls.qa)
+
+    def test_background_idf_is_used(self):
+        """Ensure the matcher learns vocabulary from QA questions."""
+        self.assertIn(
+            "stocks",
+            self.matcher.vectoriser.idf_
+        )
+        self.assertNotIn(
+            "stocks",
+            self.matcher.known_words
         )
 
     def test_general_questions_reach_qa(self):

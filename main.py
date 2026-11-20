@@ -4,7 +4,7 @@
 import re
 from pathlib import Path
 
-from engine.intent_matcher import IntentMatcher 
+from engine.matcher_factory import build_matcher
 from engine.qa_retriever import QARetriever
 
 # Recognise clear name statements without treating every
@@ -121,18 +121,13 @@ def main() -> None:
 
     # Use the project location so the file can be found reliably.
     project_folder = Path(__file__).resolve().parent
-    intents_file = project_folder / "domain" / "intents.json"
-
 
     # Load the QA dataset so CourtMate can answer general questions from user. 
     dataset_file = project_folder / "data" / "COMP3074-CW1-Dataset.csv"
     qa_retriever = QARetriever(dataset_file)
 
-    # General questions help reduce misleading matches on words like "what".
-    matcher = IntentMatcher(
-        intents_file,
-        background_questions=[row["Question"] for row in qa_retriever.records]
-    )
+    # Build the intent matcher using the shared configuration.
+    matcher = build_matcher(project_folder, qa_retriever)
 
 
     # Remember the user's name for the current session.

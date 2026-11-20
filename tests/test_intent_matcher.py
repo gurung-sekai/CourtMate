@@ -3,7 +3,8 @@
 import unittest
 from pathlib import Path
 
-from engine.intent_matcher import IntentMatcher
+from engine.matcher_factory import build_matcher
+from engine.qa_retriever import QARetriever
 
 
 class TestIntentMatcher(unittest.TestCase):
@@ -11,11 +12,14 @@ class TestIntentMatcher(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        """Load the intent examples once for all tests."""
+        """Build the matcher using the same setup as the chatbot."""
         project_root = Path(__file__).resolve().parents[1]
-        intents_file = project_root / "domain" / "intents.json"
+        dataset_file = (
+            project_root / "data" / "COMP3074-CW1-Dataset.csv"
+        )
 
-        cls.matcher = IntentMatcher(intents_file)
+        qa_retriever = QARetriever(dataset_file)
+        cls.matcher = build_matcher(project_root, qa_retriever)
 
     def test_known_intents(self):
         """Recognise examples from every supported intent."""
