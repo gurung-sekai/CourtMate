@@ -89,6 +89,15 @@ class TestDialogueManager(unittest.TestCase):
             DialoguePhase.IDLE
         )
 
+    def test_context_references_do_not_trigger_qa(self):
+        """Short references without a pending question need context."""
+        for message in ("the first one", "second option", "the last one"):
+            with self.subTest(message=message):
+                turn = self.manager.process(message)
+                self.assertEqual(turn.action, "fallback")
+                self.assertEqual(turn.interpretation.kind, "unknown")
+                self.assertFalse(turn.should_exit)
+
     def test_empty_message(self):
         """Empty input must not crash the conversation."""
 
