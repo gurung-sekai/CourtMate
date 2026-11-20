@@ -21,3 +21,6 @@ __pycache__/
 
 # Temporary files
 *.log
+
+# Local conversation logs
+logs/
