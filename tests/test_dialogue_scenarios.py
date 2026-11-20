@@ -230,10 +230,9 @@ class TestDialogueScenarios(unittest.TestCase):
     def test_current_termination(self):
         self.run_category("termination")
 
-    # Known defects, retained as expected failures.
+    # The cold-reference QA regression is fixed. Contextual choice resolution remains pending.
 
-    @unittest.expectedFailure
-    def test_known_cold_reference_failure(self):
+    def test_cold_reference_requires_context(self):
         self.run_scenario(
             KNOWN_FAILURES["cold_reference"],
             use_subtests=False
