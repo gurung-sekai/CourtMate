@@ -1,0 +1,356 @@
+"""Extract booking details while preserving the original text spans."""
+
+import re
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta
+from typing import Literal
+
+
+SlotName = Literal["sport", "date", "start_time", "duration"]
+EntityStatus = Literal["resolved", "ambiguous", "unsupported", "invalid"]
+SlotValue = str | int
+
+
+@dataclass(frozen=True)
+class EntityMatch:
+    """One recognised piece of information and its location in the message."""
+
+    slot: SlotName
+    text: str
+    span: tuple[int, int]  # Half-open: message[start:end]
+    value: SlotValue | None
+    status: EntityStatus
+    candidates: tuple[SlotValue, ...] = ()
+
+
+@dataclass(frozen=True)
+class ExtractionResult:
+    """Entities recognised in one user message."""
+
+    entities: tuple[EntityMatch, ...] = ()
+    unparsed: tuple[str, ...] = ()
+
+    @property
+    def values(self) -> dict[str, SlotValue]:
+        """Return only unambiguous values, not unsupported or invalid ones."""
+        return {
+            entity.slot: entity.value
+            for entity in self.entities
+            if entity.status == "resolved" and entity.value is not None
+        }
+
+
+# The longer sport name must be matched before the shorter word "tennis".
+SPORT_PATTERN = re.compile(
+    r"\b(?:table[\s-]+tennis|badminton|tennis|squash)\b",
+    re.IGNORECASE,
+)
+SUPPORTED_SPORTS = {"badminton", "tennis"}
+
+
+def extract_sports(text: str) -> tuple[EntityMatch, ...]:
+    """Recognise supported and unsupported sports without substring matches."""
+    matches = list(SPORT_PATTERN.finditer(text))
+    multiple = len(matches) > 1
+    entities = []
+
+    for match in matches:
+        sport = match.group().casefold()
+        if multiple:
+            status: EntityStatus = "ambiguous"
+            value = None
+        elif sport in SUPPORTED_SPORTS:
+            status = "resolved"
+            value = sport
+        else:
+            status = "unsupported"
+            value = None
+
+        entities.append(
+            EntityMatch(
+                slot="sport",
+                text=match.group(),
+                span=match.span(),
+                value=value,
+                status=status,
+                candidates=tuple(sorted(SUPPORTED_SPORTS)) if multiple else (),
+            )
+        )
+
+    return tuple(entities)
+
+
+# UK day/month[/year], and the simple relative dates used in this stage.
+DATE_PATTERN = re.compile(
+    r"\b(?:today|tomorrow)\b"
+    r"|(?<!\d)(?P<day>\d{1,2})/(?P<month>\d{1,2})"
+    r"(?:/(?P<year>\d{4}))?(?![\d/])",
+    re.IGNORECASE,
+)
+
+
+def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
+    """Normalise dates to ISO strings using the provided local clock."""
+    entities = []
+
+    for match in DATE_PATTERN.finditer(text):
+        original = match.group()
+        relative = original.casefold()
+        resolved_date: date | None = None
+
+        if relative == "today":
+            resolved_date = now.date()
+        elif relative == "tomorrow":
+            resolved_date = now.date() + timedelta(days=1)
+        else:
+            day = int(match.group("day"))
+            month = int(match.group("month"))
+            explicit_year = match.group("year")
+            years = (
+                (int(explicit_year),)
+                if explicit_year is not None
+                else range(now.year, now.year + 9)
+            )
+
+            for year in years:
+                try:
+                    candidate = date(year, month, day)
+                except ValueError:
+                    continue
+                if candidate >= now.date():
+                    resolved_date = candidate
+                    break
+
+        entities.append(
+            EntityMatch(
+                slot="date",
+                text=original,
+                span=match.span(),
+                value=resolved_date.isoformat() if resolved_date else None,
+                status="resolved" if resolved_date else "invalid",
+            )
+        )
+
+    options = tuple(dict.fromkeys(
+        entity.value for entity in entities if entity.value is not None
+    ))
+    if len(options) > 1:
+        entities = [
+            replace(entity, value=None, status="ambiguous", candidates=options)
+            if entity.status == "resolved" else entity
+            for entity in entities
+        ]
+
+    return tuple(entities)
+
+
+HOUR_WORDS = {
+    word: hour
+    for hour, word in enumerate(
+        ("one", "two", "three", "four", "five", "six",
+         "seven", "eight", "nine", "ten", "eleven", "twelve"),
+        start=1,
+    )
+}
+
+TIME_PATTERN = re.compile(
+    r"\b(?P<half>half\s+(?:past\s+)?"
+    r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))\b"
+    r"|\b(?P<special>noon|midnight)\b"
+    r"|(?<![\w/])(?P<colon_hour>\d{1,2}):(?P<minute>\d{2})"
+    r"\s*(?P<colon_suffix>am|pm)?\b"
+    r"|(?<![\w/])(?P<ampm_hour>\d{1,2})\s*(?P<ampm_suffix>am|pm)\b"
+    r"|\bat\s+(?P<at_hour>\d{1,2})\b(?!:)"
+    r"(?!\s*(?:hours?|hrs?|minutes?|mins?)\b)",
+    re.IGNORECASE,
+)
+
+
+def format_time(hour: int, minute: int) -> str:
+    """Return canonical 24-hour HH:MM time."""
+    return f"{hour:02d}:{minute:02d}"
+
+
+def extract_times(text: str) -> tuple[EntityMatch, ...]:
+    """Extract clock times; preserve AM/PM ambiguities instead of guessing."""
+    entities = []
+
+    for match in TIME_PATTERN.finditer(text):
+        original = match.group()
+        value: str | None = None
+        candidates: tuple[str, ...] = ()
+        status: EntityStatus = "resolved"
+        suffix = match.group("colon_suffix") or match.group("ampm_suffix")
+        suffix = suffix.casefold() if suffix else None
+
+        if match.group("special"):
+            value = "12:00" if original.casefold() == "noon" else "00:00"
+        else:
+            if match.group("half"):
+                hour = HOUR_WORDS[original.casefold().split()[-1]]
+                minute = 30
+                source = "half"
+            elif match.group("colon_hour") is not None:
+                hour = int(match.group("colon_hour"))
+                minute = int(match.group("minute"))
+                source = "colon"
+            elif match.group("ampm_hour") is not None:
+                hour = int(match.group("ampm_hour"))
+                minute = 0
+                source = "ampm"
+            else:
+                hour = int(match.group("at_hour"))
+                minute = 0
+                source = "at"
+
+            if minute > 59 or hour > 23 or (source == "at" and hour == 0):
+                status = "invalid"
+            elif suffix:
+                if not 1 <= hour <= 12:
+                    status = "invalid"
+                else:
+                    hour24 = hour % 12 + (12 if suffix == "pm" else 0)
+                    value = format_time(hour24, minute)
+            elif (
+                source == "colon"
+                and (hour == 0 or hour >= 12 or match.group("colon_hour").startswith("0"))
+            ) or (source == "at" and hour > 12):
+                value = format_time(hour, minute)
+            else:
+                status = "ambiguous"
+                candidates = (
+                    format_time(hour % 12, minute),
+                    format_time(hour % 12 + 12, minute),
+                )
+
+        entities.append(
+            EntityMatch(
+                slot="start_time",
+                text=original,
+                span=match.span(),
+                value=value,
+                status=status,
+                candidates=candidates,
+            )
+        )
+
+    options = tuple(sorted({
+        option
+        for entity in entities
+        if entity.status in ("resolved", "ambiguous")
+        for option in ((entity.value,) if entity.value is not None else entity.candidates)
+    }))
+    if len(entities) > 1 and len(options) > 1:
+        entities = [
+            replace(entity, value=None, status="ambiguous", candidates=options)
+            if entity.status in ("resolved", "ambiguous") else entity
+            for entity in entities
+        ]
+
+    return tuple(entities)
+
+
+AMOUNT_WORDS = {
+    "a": 1, "an": 1, "one": 1, "two": 2, "three": 3,
+    "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10,
+}
+
+DURATION_PATTERN = re.compile(
+    r"(?<!\w)(?:"
+    r"(?P<half>half\s+an?\s+hour)"
+    r"|(?P<amount>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s*(?P<unit>hours?|hrs?|minutes?|mins?)"
+    r")(?!\w)",
+    re.IGNORECASE,
+)
+
+# Match compound durations first, so their two quantities cannot overlap
+# with separate duration matches.
+COMPOUND_DURATION_PATTERN = re.compile(
+    r"(?<!\w)"
+    r"(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s*(?:hours?|hrs?)"
+    r"\s*,?\s*(?:and\s+)?"
+    r"(?P<minutes>\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s*(?:minutes?|mins?)"
+    r"(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def parse_duration_amount(text: str) -> int:
+    """Convert a number or a supported number word to an integer."""
+    text = text.casefold()
+    return int(text) if text.isdecimal() else AMOUNT_WORDS[text]
+
+
+def extract_durations(text: str) -> tuple[EntityMatch, ...]:
+    """Extract durations in minutes without double-counting text spans."""
+    entities = []
+
+    for match in COMPOUND_DURATION_PATTERN.finditer(text):
+        hours = parse_duration_amount(match.group("hours"))
+        minutes = parse_duration_amount(match.group("minutes"))
+        total = 60 * hours + minutes
+        valid = total > 0
+        entities.append(
+            EntityMatch(
+                slot="duration", text=match.group(), span=match.span(),
+                value=total if valid else None,
+                status="resolved" if valid else "invalid",
+            )
+        )
+
+    occupied_spans = [entity.span for entity in entities]
+    for match in DURATION_PATTERN.finditer(text):
+        start, end = match.span()
+        if any(start < right and left < end for left, right in occupied_spans):
+            continue
+
+        if match.group("half"):
+            total = 30
+        else:
+            amount = parse_duration_amount(match.group("amount"))
+            unit = match.group("unit").casefold()
+            total = amount * 60 if unit.startswith("h") else amount
+
+        valid = total > 0
+        entities.append(
+            EntityMatch(
+                slot="duration", text=match.group(), span=match.span(),
+                value=total if valid else None,
+                status="resolved" if valid else "invalid",
+            )
+        )
+
+    options = tuple(sorted({
+        entity.value for entity in entities if entity.value is not None
+    }))
+    if len(options) > 1:
+        entities = [
+            replace(entity, value=None, status="ambiguous", candidates=options)
+            if entity.status == "resolved" else entity
+            for entity in entities
+        ]
+
+    return tuple(sorted(entities, key=lambda entity: entity.span[0]))
+
+
+def extract_entities(text: str, *, now: datetime) -> ExtractionResult:
+    """Combine independent entity extractors, retaining source positions."""
+    if not isinstance(text, str):
+        raise TypeError("Input must be a string.")
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("The reference time must be timezone-aware.")
+
+    entities = (
+        *extract_sports(text),
+        *extract_dates(text, now),
+        *extract_times(text),
+        *extract_durations(text),
+    )
+
+    return ExtractionResult(
+        entities=tuple(sorted(entities, key=lambda entity: entity.span[0]))
+    )
