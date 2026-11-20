@@ -1,0 +1,91 @@
+# CourtMate
+
+CourtMate is a Python command-line prototype for a **fictional university sports court booking assistant**, developed as practice for COMP3074 Human–AI Interaction at the University of Nottingham.
+
+## Current status (Phase 4.1)
+
+Implemented:
+- A custom unigram/bigram TF-IDF vectoriser, cosine similarity search, and similarity-based intent recognition.
+- Ten conversational intents and example-directed small-talk responses.
+- Name recognition, session memory, and guarded exit commands.
+- QA retrieval from the supplied COMP3074 coursework dataset.
+- A modular dialogue manager, structured interpretations, and optional local JSONL logs.
+- A standalone booking entity extractor for supported sports, relative and numeric UK dates, clock times, and durations. Extracted values include source spans and ambiguity statuses.
+- Unit tests and scenario-based regression tests.
+
+**Not implemented yet:** The CLI does *not* create, change, cancel, or persist bookings. Booking prompts currently acknowledge intent only. The entity extractor is not yet wired into a transaction dialogue. Active pending questions, booking availability, full date validation, persistence, and usability evaluation are future work.
+
+## Requirements
+
+- Python 3.12 or newer (Windows, macOS, or Linux).
+- Install project dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+On Windows, activate your virtual environment first if you use one; `tzdata` supplies IANA time zones for `zoneinfo` where system time zone data is unavailable.
+
+## Run the chatbot
+
+```bash
+python main.py
+```
+
+Try `hello`, `my name is Alex`, `what is my name?`, `what are stocks and bonds?`, `help`, and `exit`.
+
+Optional development-only conversation logging:
+
+```bash
+python main.py --log
+```
+
+Logging records raw input and response text in `logs/conversation.jsonl` (excluded from Git). Use synthetic messages; do not record real participant data without appropriate consent and data minimisation.
+
+## Test
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The scenario suite deliberately marks unimplemented transactions as **skipped** and contextual clarification as an **expected failure**. A successful test command therefore does not mean the full transactional chatbot is implemented.
+
+Run the extractor tests alone:
+
+```bash
+python -m unittest discover -s tests -p "test_entity_extractor.py" -v
+```
+
+Automated checks also run on pushes and pull requests via GitHub Actions.
+
+## Entity extractor (standalone)
+
+```python
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from engine.entity_extractor import extract_entities
+
+now = datetime(2026, 11, 16, 14, 0, tzinfo=ZoneInfo("Europe/London"))
+result = extract_entities(
+    "Book badminton tomorrow at 6pm for 2 hours 30 minutes",
+    now=now,
+)
+print(result.values)
+# {'sport': 'badminton', 'date': '2026-11-17',
+#  'start_time': '18:00', 'duration': 150}
+```
+
+Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and durations use integer minutes. Extraction is separate from business rules: opening hours, allowed durations, reservation window, and conflict handling must be validated by the booking service when implemented.
+
+## Structure
+
+- `engine/vectoriser.py`: custom TF-IDF and cosine similarity.
+- `engine/intent_matcher.py` / `engine/matcher_factory.py`: intent matching and production/test configuration.
+- `engine/qa_retriever.py`: general dataset retrieval.
+- `engine/entity_extractor.py`: slot extraction without transaction side effects.
+- `engine/session.py`, `engine/interpretation.py`, `engine/dialogue_manager.py`: dialogue models and routing.
+- `engine/identity.py`, `engine/nlg.py`: identity and response templates.
+- `engine/conversation_logger.py`: optional JSONL logging.
+- `tests/`: regression, architecture, and scenario tests.
+
+This is an educational prototype, **not** a live university court booking service.
