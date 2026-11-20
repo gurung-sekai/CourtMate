@@ -15,7 +15,7 @@ from engine.session import SessionState
 # A reference such as "the first one" needs a preceding question.
 # Until pending-question tracking exists, do not send it to general QA.
 CONTEXT_REFERENCE = re.compile(
-    r"(?:the\\s+)?(?:first|second|third|last)(?:\\s+(?:one|option))?",
+    r"(?:the\s+)?(?:first|second|third|last)(?:\s+(?:one|option))?",
     re.IGNORECASE,
 )
 
