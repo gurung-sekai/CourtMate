@@ -16,13 +16,21 @@ CURRENT_SCENARIOS = {
         {
             "name": "Cold time input",
             "steps": [
-                {"input": "6pm", "action": "fallback"}
+                {
+                    "input": "6pm",
+                    "action": "fallback",
+                    "phase": DialoguePhase.IDLE
+                }
             ]
         },
         {
             "name": "Cold confirmation input",
             "steps": [
-                {"input": "yes", "action": "fallback"}
+                {
+                    "input": "yes",
+                    "action": "fallback",
+                    "phase": DialoguePhase.IDLE
+                }
             ]
         }
     ],
@@ -33,12 +41,14 @@ CURRENT_SCENARIOS = {
                 {
                     "input": "My name is James",
                     "action": "set_name",
-                    "name": "James"
+                    "name": "James",
+                    "phase": DialoguePhase.IDLE
                 },
                 {
                     "input": "What is my name?",
                     "action": "intent_response",
-                    "name": "James"
+                    "name": "James",
+                    "phase": DialoguePhase.IDLE
                 }
             ]
         }
@@ -47,7 +57,11 @@ CURRENT_SCENARIOS = {
         {
             "name": "Current clarification baseline",
             "steps": [
-                {"input": "tomorrow", "action": "clarify"}
+                {
+                    "input": "tomorrow",
+                    "action": "clarify",
+                    "phase": DialoguePhase.IDLE
+                }
             ]
         }
     ],
@@ -57,12 +71,14 @@ CURRENT_SCENARIOS = {
             "steps": [
                 {
                     "input": "My name is James",
-                    "action": "set_name"
+                    "action": "set_name",
+                    "phase": DialoguePhase.IDLE
                 },
                 {
                     "input": "exit",
                     "action": "exit",
-                    "should_exit": True
+                    "should_exit": True,
+                    "phase": DialoguePhase.IDLE
                 }
             ]
         }
@@ -171,11 +187,6 @@ class TestDialogueScenarios(unittest.TestCase):
             self.assertEqual(
                 manager.session.phase,
                 step["phase"]
-            )
-        else:
-            self.assertEqual(
-                manager.session.phase,
-                DialoguePhase.IDLE
             )
 
         if "name" in step:
