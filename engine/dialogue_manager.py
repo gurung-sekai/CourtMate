@@ -358,6 +358,13 @@ class DialogueManager:
                 action="fallback",
             )
 
+        # Explicit booking requests have priority over similarity-based intent
+        # ambiguity. Do not mistake a complete court request for a new choice.
+        if re.match(r"^(?:please\s+)?(?:book|reserve)\b", message, re.IGNORECASE):
+            entities = extract_entities(message, now=self.clock())
+            if "sport" in entities.values or re.search(r"\bcourt\b", message, re.IGNORECASE):
+                return self._start_booking(message)
+
         result = self.matcher.predict(message)
         interpretation = Interpretation.from_intent_result(message, result)
 
