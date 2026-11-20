@@ -46,9 +46,24 @@ class TestDialogue(unittest.TestCase):
 
     def test_small_talk(self):
         """Respond appropriately when thanked."""
-        response = small_talk_response("Thank you!")
+        response = small_talk_response("thanks")
 
         self.assertEqual(response, "You're welcome!")
+
+    def test_small_talk_uses_response_key(self):
+        """Responses must depend on keys, not message substrings."""
+        response = respond(
+            "SMALL_TALK",
+            "both courts please",
+            None,
+            response_key="thanks"
+        )
+
+        self.assertEqual(response, "You're welcome!")
+        self.assertNotEqual(
+            small_talk_response("both courts please"),
+            "Yes! I'm CourtMate, a sports booking chatbot."
+        )
 
     def test_booking_safety(self):
         """Do not claim that an unfinished transaction succeeded."""

@@ -25,7 +25,17 @@
         "who made you",
         "nice to meet you",
         "that's great"
-      ]
+      ],
+      "response_keys": {
+        "how are you": "wellbeing",
+        "how is your day": "wellbeing",
+        "thank you": "thanks",
+        "thanks for your help": "thanks",
+        "are you a robot": "identity",
+        "who made you": "creator",
+        "nice to meet you": "pleasant",
+        "that's great": "pleasant"
+      }
     },
     {
       "name": "GOODBYE",

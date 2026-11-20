@@ -44,26 +44,29 @@ def extract_name(message: str) -> str | None:
     return candidate.title()
 
 
-def small_talk_response(message: str) -> str:
-    """Choose a simple response to common small-talk messages."""
-    text = message.casefold()
-
-    if "thank" in text:
-        return "You're welcome!"
-
-    if "how are you" in text or "how is your day" in text:
-        return "I'm doing well! How can I help you today?"
-
-    if "robot" in text or "bot" in text:
-        return "Yes! I'm CourtMate, a sports booking chatbot."
-
-    if "who made you" in text:
-        return "I'm a student-built chatbot for a university project."
-
-    return "Thanks for chatting! How can I help you?"
+SMALL_TALK_RESPONSES = {
+    "wellbeing": "I'm doing well! How can I help you today?",
+    "thanks": "You're welcome!",
+    "identity": "Yes! I'm CourtMate, a sports booking chatbot.",
+    "creator": "I'm a student-built chatbot for a university project.",
+    "pleasant": "Thanks for chatting! How can I help you?"
+}
 
 
-def respond(intent: str, message: str, name: str | None) -> str:
+def small_talk_response(response_key: str | None) -> str:
+    """Select a response using the matched training example."""
+    return SMALL_TALK_RESPONSES.get(
+        response_key,
+        "Thanks for chatting! How can I help you?"
+    )
+
+
+def respond(
+    intent: str,
+    message: str,
+    name: str | None,
+    response_key: str | None = None
+) -> str:
     """Choose a response based on the user's recognised intent."""
 
     if intent == "GREETING":
@@ -87,7 +90,7 @@ def respond(intent: str, message: str, name: str | None) -> str:
         )
 
     if intent == "SMALL_TALK":
-        return small_talk_response(message)
+        return small_talk_response(response_key)
 
     if intent == "BOOK":
         return (
@@ -190,7 +193,12 @@ def main() -> None:
             print("CourtMate: If you'd like to leave, say 'goodbye' or 'exit'.")
             continue
 
-        response = respond(result.intent, message, name)
+        response = respond(
+            result.intent,
+            message,
+            name,
+            response_key=result.response_key
+        )
         print(f"CourtMate: {response}")
 
 

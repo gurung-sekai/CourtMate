@@ -74,6 +74,28 @@ class TestIntentMatcher(unittest.TestCase):
         self.assertGreaterEqual(result.score, 0.0)
         self.assertLessEqual(result.score, 1.0)
 
+    def test_small_talk_example_metadata(self):
+        """Matched examples should provide the correct response key."""
+        examples = {
+            "how are you": "wellbeing",
+            "thank you": "thanks",
+            "are you a robot": "identity",
+            "who made you": "creator"
+        }
+
+        for message, expected_key in examples.items():
+            with self.subTest(message=message):
+                result = self.matcher.predict(message)
+
+                self.assertEqual(result.status, "matched")
+                self.assertEqual(result.intent, "SMALL_TALK")
+                self.assertEqual(result.response_key, expected_key)
+                self.assertIsNotNone(result.matched_example_index)
+                self.assertEqual(
+                    self.matcher.examples[result.matched_example_index],
+                    message
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

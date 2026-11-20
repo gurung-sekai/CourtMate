@@ -15,6 +15,8 @@ class IntentResult:
     score: float
     status: str
     alternatives: tuple[str, ...] = ()
+    matched_example_index: int | None = None
+    response_key: str | None = None
 
 
 class IntentMatcher:
@@ -33,10 +35,17 @@ class IntentMatcher:
 
         self.examples: list[str] = []
         self.labels: list[str] = []
+        self.response_keys: list[str | None] = []
+
         for intent in data["intents"]:
+            response_keys = intent.get("response_keys", {})
+
             for example in intent["examples"]:
                 self.examples.append(example)
                 self.labels.append(intent["name"])
+                self.response_keys.append(
+                    response_keys.get(example)
+                )
 
         if not self.examples:
             raise ValueError("No intent examples were found.")
@@ -76,31 +85,44 @@ class IntentMatcher:
         )
 
         matches = self.vectoriser.search(text, top_k=len(self.examples))
-        best_scores: dict[str, float] = {}
+        # Store each intent's best score and matching example index.
+        best_matches: dict[str, tuple[float, int]] = {}
 
         for index, similarity in matches:
             label = self.labels[index]
-            if label not in best_scores:
-                best_scores[label] = similarity * coverage
+            if label not in best_matches:
+                best_matches[label] = (
+                    similarity * coverage,
+                    index
+                )
 
-        if not best_scores:
+        if not best_matches:
             return IntentResult(None, 0.0, "unknown")
 
         ranked = sorted(
-            best_scores.items(),
-            key=lambda item: item[1],
+            best_matches.items(),
+            key=lambda item: item[1][0],
             reverse=True
         )
-        best_intent, best_score = ranked[0]
+        best_intent, (best_score, best_index) = ranked[0]
 
         if best_score < self.threshold:
             return IntentResult(None, best_score, "unknown")
 
         if len(ranked) > 1:
-            second_intent, second_score = ranked[1]
+            second_intent, (second_score, _) = ranked[1]
             if best_score - second_score < self.margin:
                 return IntentResult(
-                    None, best_score, "ambiguous",
+                    None,
+                    best_score,
+                    "ambiguous",
                     (best_intent, second_intent)
                 )
-        return IntentResult(best_intent, best_score, "matched")
+
+        return IntentResult(
+            best_intent,
+            best_score,
+            "matched",
+            matched_example_index=best_index,
+            response_key=self.response_keys[best_index]
+        )

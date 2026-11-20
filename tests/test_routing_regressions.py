@@ -96,6 +96,27 @@ class TestRoutingRegressions(unittest.TestCase):
         self.assertIn("Bonds and stocks are both securities", text)
         self.assertIn("Goodbye, James", text)
 
+    def test_small_talk_in_real_chat(self):
+        """Check small-talk response selection in the CLI."""
+        output = StringIO()
+        messages = [
+            "how are you",
+            "thank you",
+            "are you a robot",
+            "who made you",
+            "exit"
+        ]
+
+        with patch("builtins.input", side_effect=messages):
+            with redirect_stdout(output):
+                main()
+
+        text = output.getvalue()
+        self.assertIn("I'm doing well", text)
+        self.assertIn("You're welcome!", text)
+        self.assertIn("sports booking chatbot", text)
+        self.assertIn("student-built chatbot", text)
+
 
 if __name__ == "__main__":
     unittest.main()
