@@ -1,8 +1,5 @@
 """Regression tests for CourtMate's conversation architecture."""
 
-
-"""Regression tests for CourtMate's conversation architecture."""
-
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
