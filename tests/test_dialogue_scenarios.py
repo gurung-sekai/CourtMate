@@ -238,8 +238,7 @@ class TestDialogueScenarios(unittest.TestCase):
             use_subtests=False
         )
 
-    @unittest.expectedFailure
-    def test_known_choice_followup_failure(self):
+    def test_choice_followup_resolves_option(self):
         self.run_scenario(
             KNOWN_FAILURES["choice_followup"],
             use_subtests=False

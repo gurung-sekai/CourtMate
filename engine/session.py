@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Literal
 
 
 class DialoguePhase(str, Enum):
@@ -25,8 +26,34 @@ class BookingFrame:
             "duration": None
         }
     )
-    pending_slot: str | None = None
-    reprompt_count: int = 0
+
+
+
+PendingKind = Literal["slot", "choice", "confirm"]
+
+
+@dataclass
+class PendingQuestion:
+    """Record the one reply CourtMate is currently expecting.
+
+    A named resolution action is stored, never a callback.
+    The current dialogue manager resolves choices; slot and confirm
+    questions are reserved for the following booking stages.
+    """
+
+    kind: PendingKind
+    expected: str | tuple[str, ...]
+    on_resolve: str
+    attempts: int = 0
+
+    def __post_init__(self) -> None:
+        if self.kind == "choice":
+            if not isinstance(self.expected, tuple) or len(self.expected) < 2:
+                raise ValueError("Choice questions need at least two options.")
+        elif not isinstance(self.expected, str) or not self.expected:
+            raise ValueError("Slot/confirm questions need a named target.")
+        if not self.on_resolve:
+            raise ValueError("A pending question needs a resolution action.")
 
 
 @dataclass
@@ -36,3 +63,4 @@ class SessionState:
     name: str | None = None
     phase: DialoguePhase = DialoguePhase.IDLE
     frame: BookingFrame | None = None
+    pending_question: PendingQuestion | None = None
