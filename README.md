@@ -2,7 +2,7 @@
 
 CourtMate is a Python command-line prototype for a **fictional university sports court booking assistant**, developed as practice for COMP3074 Human–AI Interaction at the University of Nottingham.
 
-## Current status (Phase 4.1)
+## Current status (Phase 4.2: draft booking collection)
 
 Implemented:
 - A custom unigram/bigram TF-IDF vectoriser, cosine similarity search, and similarity-based intent recognition.
@@ -10,10 +10,11 @@ Implemented:
 - Name recognition, session memory, and guarded exit commands.
 - QA retrieval from the supplied COMP3074 coursework dataset.
 - A modular dialogue manager, structured interpretations, and optional local JSONL logs.
-- A standalone booking entity extractor for supported sports, relative and numeric UK dates, clock times, and durations. Extracted values include source spans and ambiguity statuses.
+- A booking entity extractor for supported sports, relative and numeric UK dates, clock times, and durations. Extracted values include source spans and ambiguity statuses.
+- Contextual draft booking conversations: missing slot questions, corrections, clarification, QA detours, help, resetting, and safe acknowledgement of unfinished reservations.
 - Unit tests and scenario-based regression tests.
 
-**Not implemented yet:** The CLI does *not* create, change, cancel, or persist bookings. Booking prompts currently acknowledge intent only. The entity extractor is not yet wired into a transaction dialogue. Active pending questions, booking availability, full date validation, persistence, and usability evaluation are future work.
+**Not implemented yet:** The CLI does *not* create, change, cancel, or persist reservations. It collects a **draft** only; saying `yes` does not create a booking. Availability checking, business-rule validation, persistence, live booking confirmation, and usability evaluation are future work.
 
 ## Requirements
 
@@ -48,7 +49,7 @@ Logging records raw input and response text in `logs/conversation.jsonl` (exclud
 python -m unittest discover -s tests -v
 ```
 
-The scenario suite deliberately marks unimplemented transactions as **skipped** and contextual clarification as an **expected failure**. A successful test command therefore does not mean the full transactional chatbot is implemented.
+The scenario suite deliberately marks booking confirmation as **skipped**. A successful test command does not mean real transactions are implemented.
 
 Run the extractor tests alone:
 
