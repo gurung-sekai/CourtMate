@@ -41,7 +41,10 @@ class TestPendingQuestions(unittest.TestCase):
         second = question.expected[1]
         turn = self.manager.process("second option")
         self.assertEqual(turn.interpretation.intent, second)
-        self.assertIsNone(self.manager.session.pending_question)
+        if second == "BOOK":
+            self.assertEqual(self.manager.session.pending_question.kind, "slot")
+        else:
+            self.assertIsNone(self.manager.session.pending_question)
 
     def test_unavailable_choice_keeps_question(self):
         question = self.open_choice()

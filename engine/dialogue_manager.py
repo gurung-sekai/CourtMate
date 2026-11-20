@@ -1,14 +1,19 @@
 """Manage CourtMate's conversational routing and pending questions."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
+from engine.booking_dialogue import collect_details, pending_prompt
+from engine.entity_extractor import extract_entities
 from engine.identity import extract_name
 from engine.intent_matcher import IntentMatcher
 from engine.interpretation import Interpretation
 from engine.nlg import respond
 from engine.qa_retriever import QARetriever
-from engine.session import DialoguePhase, PendingQuestion, SessionState
+from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
 
 EXIT_PHRASES = {
@@ -59,9 +64,16 @@ class DialogueTurn:
 class DialogueManager:
     """Manage a session while routing messages to NLP components."""
 
-    def __init__(self, matcher: IntentMatcher, qa_retriever: QARetriever) -> None:
+    def __init__(
+        self,
+        matcher: IntentMatcher,
+        qa_retriever: QARetriever,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
         self.matcher = matcher
         self.qa_retriever = qa_retriever
+        self.clock = clock or (lambda: datetime.now(ZoneInfo("Europe/London")))
         self.session = SessionState()
 
     def _choice_prompt(self, question: PendingQuestion) -> str:
@@ -122,22 +134,108 @@ class DialogueManager:
             action="reprompt",
         )
 
+    def _start_booking(self, message: str, *, resolved_choice: bool = False) -> DialogueTurn:
+        """Open a draft and begin collecting missing booking details."""
+        self.session.frame = BookingFrame()
+        self.session.pending_question = None
+        update = collect_details(self.session, message, now=self.clock(), initial=True)
+        return DialogueTurn(
+            response=update.response,
+            interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+            action="resolve_choice" if resolved_choice else update.action,
+        )
+
+    def _handle_booking_slot(self, message: str, question: PendingQuestion) -> DialogueTurn:
+        """Use the extraction engine before intent matching while collecting."""
+        provided_name = extract_name(message)
+        if provided_name:
+            self.session.name = provided_name
+            return DialogueTurn(
+                response=f"Nice to meet you, {provided_name}! {pending_prompt(question)}",
+                interpretation=Interpretation(text=message, kind="name", name=provided_name),
+                action="set_name",
+            )
+        extraction = extract_entities(message, now=self.clock())
+        if not extraction.entities and message.endswith("?") and len(message.split()) >= 3:
+            prediction = self.matcher.predict(message)
+            if prediction.status == "unknown":
+                qa = self.qa_retriever.search(message)
+                if qa is not None:
+                    return DialogueTurn(
+                        response=f"{qa.answer}\n{pending_prompt(question)}",
+                        interpretation=Interpretation(
+                            text=message, kind="qa", score=qa.score, answer=qa.answer,
+                        ),
+                        action="qa_answer",
+                    )
+            elif prediction.status == "matched" and prediction.intent not in {"BOOK", "GOODBYE"}:
+                return DialogueTurn(
+                    response=(
+                        f"{respond(prediction.intent, message, self.session.name, response_key=prediction.response_key)}\n"
+                        f"{pending_prompt(question)}"
+                    ),
+                    interpretation=Interpretation.from_intent_result(message, prediction),
+                    action="intent_response",
+                )
+        update = collect_details(self.session, message, now=self.clock())
+        return DialogueTurn(
+            response=update.response,
+            interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+            action=update.action,
+        )
+
+    def _handle_booking_draft(self, message: str, question: PendingQuestion) -> DialogueTurn:
+        """A draft can be corrected or discarded, but not committed yet."""
+        command = message.casefold().strip(" .!?")
+        if command == "no":
+            self.session.frame = None
+            self.session.phase = DialoguePhase.IDLE
+            self.session.pending_question = None
+            return DialogueTurn(
+                response="Draft discarded. No court was booked.",
+                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                action="abandon_booking",
+            )
+        if command == "yes":
+            self.session.frame = None
+            self.session.phase = DialoguePhase.IDLE
+            self.session.pending_question = None
+            return DialogueTurn(
+                response="I can't confirm a reservation yet. No court was booked.",
+                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                action="confirmation_unavailable",
+            )
+        extraction = extract_entities(message, now=self.clock())
+        if extraction.entities:
+            update = collect_details(self.session, message, now=self.clock())
+            return DialogueTurn(
+                response="I've updated the draft where possible. No booking has been made. "
+                         + update.response,
+                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                action="fill_slot",
+            )
+        question.attempts += 1
+        return DialogueTurn(
+            response=pending_prompt(question),
+            interpretation=Interpretation(text=message, kind="unknown"),
+            action="reprompt",
+        )
+
     def _handle_pending(self, message: str) -> DialogueTurn:
         """Interpret the answer to the active question before ordinary NLP."""
         question = self.session.pending_question
         assert question is not None
 
-        # Choice resolution is the only active question type in Phase 4.2.
-        if question.kind != "choice":
-            return DialogueTurn(
-                response="I still need an answer to the current question.",
-                interpretation=Interpretation(text=message, kind="unknown"),
-                action="reprompt",
-            )
+        if question.kind == "slot":
+            return self._handle_booking_slot(message, question)
+        if question.kind == "confirm":
+            return self._handle_booking_draft(message, question)
 
         selected = self._chosen_intent(message, question)
         if selected is not None:
             self.session.pending_question = None
+            if selected == "BOOK":
+                return self._start_booking(message, resolved_choice=True)
             return DialogueTurn(
                 response=respond(selected, message, self.session.name),
                 interpretation=Interpretation(
@@ -217,19 +315,24 @@ class DialogueManager:
             )
 
         if command in RESET_PHRASES:
+            had_booking = self.session.frame is not None
             self.session.pending_question = None
             self.session.frame = None
             self.session.phase = DialoguePhase.IDLE
             return DialogueTurn(
                 response="Okay, I've cleared the current task. How can I help?",
                 interpretation=Interpretation(text=message, kind="intent"),
-                action="reset_context",
+                action="abandon_booking" if had_booking else "reset_context",
             )
 
         if command == "help":
             answer = respond("HELP", message, self.session.name)
             if self.session.pending_question is not None:
-                answer += "\n" + self._choice_prompt(self.session.pending_question)
+                question = self.session.pending_question
+                answer += "\n" + (
+                    self._choice_prompt(question) if question.kind == "choice"
+                    else pending_prompt(question)
+                )
             return DialogueTurn(
                 response=answer,
                 interpretation=Interpretation(text=message, kind="intent", intent="HELP"),
@@ -294,6 +397,9 @@ class DialogueManager:
                 interpretation=interpretation,
                 action="safe_exit_hint",
             )
+
+        if result.intent == "BOOK":
+            return self._start_booking(message)
 
         return DialogueTurn(
             response=respond(

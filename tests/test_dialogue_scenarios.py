@@ -2,7 +2,9 @@
 """Scenario-based tests for CourtMate's dialogue behaviour."""
 
 import unittest
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from engine.dialogue_manager import DialogueManager
 from engine.matcher_factory import build_matcher
@@ -162,7 +164,10 @@ class TestDialogueScenarios(unittest.TestCase):
     def run_scenario(self, scenario, use_subtests=True):
         """Run all steps through one fresh dialogue manager."""
 
-        manager = DialogueManager(self.matcher, self.qa)
+        manager = DialogueManager(
+            self.matcher, self.qa,
+            clock=lambda: datetime(2026, 11, 16, 14, 0, tzinfo=ZoneInfo('Europe/London')),
+        )
 
         for index, step in enumerate(scenario["steps"], start=1):
 
@@ -246,7 +251,6 @@ class TestDialogueScenarios(unittest.TestCase):
 
     # Future functionality, not yet implemented.
 
-    @unittest.skip("Requires Phase 4 slot filling")
     def test_future_slot_answers(self):
         self.run_scenario(FUTURE_SCENARIOS["slot_answers"])
 
@@ -254,7 +258,6 @@ class TestDialogueScenarios(unittest.TestCase):
     def test_future_confirmation(self):
         self.run_scenario(FUTURE_SCENARIOS["confirmation"])
 
-    @unittest.skip("Requires Phase 4 task abandonment")
     def test_future_abandonment(self):
         self.run_scenario(FUTURE_SCENARIOS["abandonment"])
 

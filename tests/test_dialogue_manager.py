@@ -78,16 +78,13 @@ class TestDialogueManager(unittest.TestCase):
         self.assertTrue(second.should_exit)
         self.assertEqual(second.action, "exit")
 
-    def test_booking_placeholder(self):
-        """Recognising a booking must not claim it succeeded."""
-
+    def test_booking_is_draft_only(self):
+        """Recognising a booking starts collection but never commits."""
         turn = self.manager.process("Book a court")
-
-        self.assertIn("coming soon", turn.response)
-        self.assertEqual(
-            self.manager.session.phase,
-            DialoguePhase.IDLE
-        )
+        self.assertEqual(turn.action, "start_booking")
+        self.assertEqual(self.manager.session.phase, DialoguePhase.COLLECTING)
+        self.assertIsNotNone(self.manager.session.frame)
+        self.assertEqual(self.manager.session.pending_question.kind, "slot")
 
     def test_context_references_do_not_trigger_qa(self):
         """Short references without a pending question need context."""
