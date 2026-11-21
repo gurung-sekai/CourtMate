@@ -1,10 +1,12 @@
 
 """Validate sports court bookings against configurable policies."""
 
-import re 
+import re
 from dataclasses import dataclass
-from engine.session import BookingFrame
 from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
+
+from engine.session import BookingFrame
 
 
 @dataclass(frozen=True)
@@ -15,6 +17,7 @@ class BookingPolicy:
     max_advance_days: int = 14
     opening_time: time = time(8, 0)
     closing_time: time = time(22, 0)
+    timezone_name: str = "Europe/London"
 
 
 @dataclass(frozen=True)
@@ -49,14 +52,20 @@ def validate_booking(
 
     # Check 2: Does the sports centre support it?
     elif sport not in policy.allowed_sports:
+        supported = sorted(policy.allowed_sports)
+        if not supported:
+            message = "Sorry, no sports are currently available for booking."
+        elif len(supported) == 1:
+            message = f"Sorry, we only support {supported[0]} bookings."
+        else:
+            names = ", ".join(supported[:-1]) + f" and {supported[-1]}"
+            message = f"Sorry, we only support {names} bookings."
+
         issues.append(
             ValidationIssue(
                 field="sport",
                 code="unsupported_sport",
-                message=(
-                    "Sorry, we only support badminton "
-                    "and tennis bookings."
-                )
+                message=message,
             )
         )
 
@@ -187,9 +196,13 @@ def validate_start_time(
             ),
         )
 
-    # 4. Reject a start time that has already passed today.
-    if booking_date == now.date():
-        current_time = now.time().replace(tzinfo=None)
+    # 4. Compare against the centre's local time, not the caller's zone.
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be a timezone-aware datetime")
+
+    local_now = now.astimezone(ZoneInfo(policy.timezone_name))
+    if booking_date == local_now.date():
+        current_time = local_now.time().replace(tzinfo=None)
 
         if start_time <= current_time:
             return (
