@@ -2,7 +2,7 @@
 """Tests for CourtMate's booking start-time validation."""
 
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from engine.booking_validator import (
@@ -89,6 +89,39 @@ class TestBookingTimes(unittest.TestCase):
             issues[0].code,
             "outside_opening_hours"
         )
+
+    def test_clock_converts_utc_to_local_time(self):
+        """A UTC clock must be converted before comparing UK same-day times."""
+        from datetime import time
+
+        # November: 15:00 UTC is 15:00 in the UK.
+        utc_now = datetime(2026, 11, 16, 15, 0, tzinfo=timezone.utc)
+        issues = validate_start_time(
+            "14:30",
+            booking_date=date(2026, 11, 16),
+            now=utc_now,
+            policy=self.policy,
+        )
+        self.assertEqual(issues[0].code, "past_start_time")
+
+        # In July the UK is one hour ahead of UTC.
+        summer_now = datetime(2026, 7, 1, 13, 30, tzinfo=timezone.utc)
+        issues = validate_start_time(
+            "14:00",
+            booking_date=date(2026, 7, 1),
+            now=summer_now,
+            policy=self.policy,
+        )
+        self.assertEqual(issues[0].code, "past_start_time")
+
+    def test_clock_must_be_timezone_aware(self):
+        """Reject naive datetimes instead of silently assuming a zone."""
+        with self.assertRaises(ValueError):
+            validate_start_time(
+                "18:00", booking_date=date(2026, 11, 17),
+                now=datetime(2026, 11, 16, 14, 0),
+                policy=self.policy,
+            )
 
     def test_past_time_today(self):
         """A same-day booking cannot start in the past."""

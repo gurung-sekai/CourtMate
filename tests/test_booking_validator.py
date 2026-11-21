@@ -50,6 +50,27 @@ class TestBookingValidator(unittest.TestCase):
         )
         self.assertEqual(issues[0].field, "sport")
 
+    def test_sport_error_uses_policy_configuration(self):
+        """Error messages must not assume badminton and tennis are universal."""
+        policy = BookingPolicy(allowed_sports=frozenset({"squash"}))
+        frame = BookingFrame()
+        frame.slots["sport"] = "tennis"
+
+        issues = validate_booking(frame, policy=policy)
+
+        self.assertEqual(issues[0].code, "unsupported_sport")
+        self.assertIn("squash", issues[0].message)
+        self.assertNotIn("badminton", issues[0].message)
+
+    def test_no_sports_available(self):
+        """An empty policy gives a useful explanation."""
+        policy = BookingPolicy(allowed_sports=frozenset())
+        frame = BookingFrame()
+        frame.slots["sport"] = "tennis"
+        issues = validate_booking(frame, policy=policy)
+        self.assertEqual(issues[0].code, "unsupported_sport")
+        self.assertIn("no sports", issues[0].message.lower())
+
     def test_missing_sport(self):
         """A booking without a sport is incomplete."""
 
