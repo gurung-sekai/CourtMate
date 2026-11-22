@@ -103,7 +103,7 @@ def collect_details(
         frame.slots[slot] = value
 
     # Enforce implemented business rules before treating a draft as ready.
-    # Duration and availability checks will be added in later phases.
+    # Availability and real booking confirmation will be added later.
     policy = BOOKING_POLICY
     validation_notice = ""
     date_value = frame.slots["date"]

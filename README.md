@@ -2,7 +2,7 @@
 
 CourtMate is a Python command-line prototype for a **fictional university sports court booking assistant**, developed as practice for COMP3074 Human–AI Interaction at the University of Nottingham.
 
-## Current status (Phase 4.3: safe draft collection and partial validation)
+## Current status (Phase 4.3D: safe draft collection and duration validation)
 
 Implemented:
 - A custom unigram/bigram TF-IDF vectoriser, cosine similarity search, and similarity-based intent recognition.
@@ -13,11 +13,12 @@ Implemented:
 - A booking entity extractor for supported sports, relative and numeric UK dates, clock times, and durations. Extracted values include source spans and ambiguity statuses.
 - Contextual draft booking conversations: missing slot questions, corrections, clarification, QA detours, help, resetting, and safe acknowledgement of unfinished reservations.
 - Standard-library-only UK clock handling and reproducible boundary tests (including BST changes).
-- Sport, date and start-time validation; date/time rules now run during draft collection.
-- Common spoken dates (weekdays, named months and ordinals) and safe handling of time ranges/end-time expressions.
+- Sport, date, start-time and duration validation; date/time/duration rules run during draft collection. The fictional centre permits 60- or 120-minute bookings, from 08:00, finishing by 22:00.
+- Common spoken dates (weekdays, full/abbreviated named months and ordinals) and safe handling of time/duration ranges and end-time expressions.
+- Contextual time disambiguation: an unclear hour is only chosen automatically when exactly one clock interpretation satisfies the booking policy.
 - Unit tests and scenario-based regression tests.
 
-**Not implemented yet:** The CLI does *not* create, change, cancel, or persist reservations. It collects a **draft** only; saying `yes` does not create a booking. Duration and closing-time validation, complete booking-frame validation, availability checking, persistence, live booking confirmation, and usability evaluation are future work.
+**Not implemented yet:** The CLI does *not* create, change, cancel, or persist reservations. It collects a **draft** only; saying `yes` does not create a booking. Complete booking-frame validation, availability checking, persistence, live booking confirmation, and usability evaluation are future work.
 
 ## Requirements
 
@@ -79,7 +80,7 @@ print(result.values)
 #  'start_time': '18:00', 'duration': 150}
 ```
 
-Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and durations use integer minutes. Extraction is separate from business rules: supported sports, the 14-day booking window, and start-time opening hours are checked during draft collection. Duration, conflict handling and actual reservation transactions are not implemented yet. The ambiguous expression `from 6 to 8pm` is deliberately not silently interpreted as a start time; users must clarify.
+Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and durations use integer minutes. Extraction is separate from business rules: supported sports, the 14-day booking window, and start-time opening hours are checked during draft collection. Duration and closing-time rules are live during draft collection. Conflict handling and actual reservation transactions are not implemented yet. The ambiguous expression `from 6 to 8pm` is deliberately not silently interpreted as a start time; users must clarify.
 
 ## Structure
 
