@@ -94,8 +94,10 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
 DATE_PATTERN = re.compile(
     r"\b(?:today|tomorrow)\b"
     r"|\b(?P<weekday>(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
-    r"|\b(?P<named_day>\d{1,2})(?:st|nd|rd|th)?\s+"
+    r"|\b(?P<named_day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?"
     r"(?P<named_month>january|february|march|april|may|june|july|august|september|october|november|december)\b"
+    r"|\b(?P<month_first>january|february|march|april|may|june|july|august|september|october|november|december)"
+    r"\s+(?P<month_first_day>\d{1,2})(?:st|nd|rd|th)?\b"
     r"|\b(?:the\s+)?(?P<ordinal_day>\d{1,2})(?:st|nd|rd|th)\b"
     r"|(?<!\d)(?P<day>\d{1,2})/(?P<month>\d{1,2})"
     r"(?:/(?P<year>\d{4}))?(?![\d/])",
@@ -137,27 +139,42 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
                 days_ahead += 7
             resolved_date = now.date() + timedelta(days=days_ahead)
         else:
-            day = int(match.group("named_day") or match.group("ordinal_day")
-                      or match.group("day"))
-            month = (MONTHS[match.group("named_month").casefold()]
-                     if match.group("named_month") else
-                     now.month if match.group("ordinal_day") else
-                     int(match.group("month")))
+            day = int(match.group("named_day") or match.group("month_first_day")
+                      or match.group("ordinal_day") or match.group("day"))
+            named_month = match.group("named_month") or match.group("month_first")
             explicit_year = match.group("year")
-            years = (
-                (int(explicit_year),)
-                if explicit_year is not None
-                else range(now.year, now.year + 9)
-            )
 
-            for year in years:
-                try:
-                    candidate = date(year, month, day)
-                except ValueError:
-                    continue
-                if candidate >= now.date():
-                    resolved_date = candidate
-                    break
+            if match.group("ordinal_day") is not None:
+                # Bare ordinals mean the next occurrence of that day number,
+                # not the same month next year (e.g. 5th Nov -> 5th Dec).
+                month_index = now.year * 12 + now.month - 1
+                for offset in range(12):
+                    index = month_index + offset
+                    year, month = divmod(index, 12)
+                    month += 1
+                    try:
+                        candidate = date(year, month, day)
+                    except ValueError:
+                        continue
+                    if candidate >= now.date():
+                        resolved_date = candidate
+                        break
+            else:
+                month = (MONTHS[named_month.casefold()] if named_month
+                         else int(match.group("month")))
+                years = (
+                    (int(explicit_year),)
+                    if explicit_year is not None
+                    else range(now.year, now.year + 9)
+                )
+                for year in years:
+                    try:
+                        candidate = date(year, month, day)
+                    except ValueError:
+                        continue
+                    if candidate >= now.date():
+                        resolved_date = candidate
+                        break
 
         entities.append(
             EntityMatch(
@@ -216,7 +233,9 @@ def extract_times(text: str) -> tuple[EntityMatch, ...]:
     # Avoid treating the end of "from 6 to 8pm" as its start time.
     range_pattern = re.compile(
         r"\bfrom\s+\d{1,2}(?::\d{2})?\s+(?:to|until|-)\s+"
-        r"\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b", re.I
+        r"\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b"
+        r"|(?<![\w/])\d{1,2}(?::\d{2})?\s*[-–—]\s*"
+        r"\d{1,2}(?::\d{2})?\s*(?:am|pm)\b", re.I
     )
     ranges = list(range_pattern.finditer(text))
     for match in ranges:

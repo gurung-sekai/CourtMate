@@ -40,6 +40,41 @@ class TestEntityExtractor(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertEqual(self.extract(phrase).values.get("sport"), "badminton")
 
+    def test_bare_ordinals_find_next_calendar_month(self):
+        cases = {
+            "the 5th": "2026-12-05",
+            "on the 2nd at 7pm": "2026-12-02",
+            "the 31st": "2026-12-31",
+            "the 20th": "2026-11-20",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                result = self.extract(text)
+                self.assertEqual(result.values.get("date"), expected)
+                entity = next(e for e in result.entities if e.slot == "date")
+                self.assertEqual(text[slice(*entity.span)], entity.text)
+
+    def test_spoken_month_order_and_of(self):
+        cases = {
+            "3rd of December": "2026-12-03",
+            "December 3": "2026-12-03",
+            "on 20 November": "2026-11-20",
+            "January 2nd": "2027-01-02",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self.extract(text).values.get("date"), expected)
+
+    def test_hyphenated_range_is_not_silent_start_time(self):
+        for text in ("6-8pm", "6 – 8pm", "18:00-20:00pm"):
+            with self.subTest(text=text):
+                result = self.extract(text)
+                self.assertNotIn("start_time", result.values)
+                self.assertTrue(any(
+                    e.slot == "start_time" and e.status != "resolved"
+                    for e in result.entities
+                ))
+
     def test_spoken_weekdays_and_named_dates(self):
         cases = {
             "Friday": "2026-11-20",
