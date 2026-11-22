@@ -359,10 +359,10 @@ DURATION_RANGE_PATTERN = re.compile(
 
 # Shared-unit alternatives ("1 or 2 hours") must never become a firm duration.
 DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN = re.compile(
-    r"(?<!\\w)(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
-    r"\\s+or\\s+"
-    r"(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
-    r"\\s*(?:hours?|hrs?|h)\\b",
+    r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s+or\s+"
+    r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s*(?:hours?|hrs?|h)\b",
     re.IGNORECASE,
 )
 
