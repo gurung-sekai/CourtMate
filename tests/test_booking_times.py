@@ -81,6 +81,16 @@ class TestBookingTimes(unittest.TestCase):
             "outside_opening_hours"
         )
 
+    def test_on_the_hour_required(self):
+        for clock in ("07:30", "07:45"):
+            with self.subTest(clock=clock):
+                self.assertEqual(self.check(clock)[0].code, "outside_opening_hours")
+        for clock in ("08:30", "18:15", "19:30", "21:30"):
+            with self.subTest(clock=clock):
+                issue = self.check(clock)[0]
+                self.assertEqual(issue.code, "not_on_the_hour")
+                self.assertIn("on the hour", issue.message)
+
     def test_at_closing_time(self):
         """Bookings cannot start when the centre closes."""
         issues = self.check("22:00")

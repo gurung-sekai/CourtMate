@@ -209,11 +209,16 @@ class DialogueManager:
         extraction = extract_entities(message, now=self.clock())
         if extraction.entities:
             update = collect_details(self.session, message, now=self.clock())
+            needs_clarification = self.session.phase == DialoguePhase.COLLECTING
+            prefix = (
+                "I need to clarify that change. No booking has been made. "
+                if needs_clarification
+                else "I've updated the draft where possible. No booking has been made. "
+            )
             return DialogueTurn(
-                response="I've updated the draft where possible. No booking has been made. "
-                         + update.response,
+                response=prefix + update.response,
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
-                action="fill_slot",
+                action="reprompt" if needs_clarification else "fill_slot",
             )
         question.attempts += 1
         return DialogueTurn(

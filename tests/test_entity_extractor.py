@@ -54,6 +54,40 @@ class TestEntityExtractor(unittest.TestCase):
                 entity = next(e for e in result.entities if e.slot == "date")
                 self.assertEqual(text[slice(*entity.span)], entity.text)
 
+    def test_named_month_with_leading_the_on_multiple_reference_dates(self):
+        for day in (1, 16):
+            now = datetime(2026, 11, day, 14, tzinfo=timezone.utc)
+            for phrase, expected in (
+                ("the 20th of December", "2026-12-20"),
+                ("the 20th of Dec", "2026-12-20"),
+                ("the 3rd of December", "2026-12-03"),
+            ):
+                with self.subTest(now=now, phrase=phrase):
+                    result = extract_entities(phrase, now=now)
+                    self.assertEqual(result.values.get("date"), expected)
+                    date_matches = [e for e in result.entities if e.slot == "date"]
+                    self.assertEqual(len(date_matches), 1)
+                    self.assertEqual(date_matches[0].text, phrase)
+
+    def test_silent_duration_misreads_are_flagged(self):
+        for phrase in ("an hour or two", "1hr 30", "1.5 hours",
+                       "1 hour or 2 hours"):
+            with self.subTest(phrase=phrase):
+                result = self.extract(phrase)
+                self.assertNotIn("duration", result.values)
+                matches = [e for e in result.entities if e.slot == "duration"]
+                self.assertEqual(len(matches), 1)
+                self.assertEqual(matches[0].text, phrase)
+                self.assertNotEqual(matches[0].status, "resolved")
+
+    def test_additional_duration_phrasings(self):
+        self.assertEqual(self.extract("two and a half hours").values.get("duration"), 150)
+        self.assertEqual(self.extract("2h").values.get("duration"), 120)
+
+    def test_dotted_clock_time(self):
+        self.assertEqual(self.extract("at 9.30pm").values.get("start_time"), "21:30")
+        self.assertNotIn("start_time", self.extract("1.50 hours").values)
+
     def test_spoken_month_order_and_of(self):
         cases = {
             "3rd of December": "2026-12-03",

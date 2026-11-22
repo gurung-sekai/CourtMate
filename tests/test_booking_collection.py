@@ -84,13 +84,14 @@ class TestBookingCollection(unittest.TestCase):
         })
         self.assertIn("No reservation has been made", turn.response)
 
-    def test_time_ambiguity_resolved_by_opening_hours(self):
+    def test_off_hour_ambiguous_time_is_not_accepted(self):
         self.bot.process("Book badminton")
         self.bot.process("tomorrow")
         turn = self.bot.process("half six")
-        self.assertEqual(turn.action, "fill_slot")
-        self.assertEqual(self.bot.session.frame.slots["start_time"], "18:30")
-        self.assertEqual(self.bot.session.pending_question.expected, "duration")
+        self.assertEqual(turn.action, "reprompt")
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+        self.assertIn("on the hour", turn.response)
 
     def test_sport_correction(self):
         self.bot.process("Book badminton")
@@ -161,11 +162,20 @@ class TestBookingCollection(unittest.TestCase):
         self.assertIsNone(self.bot.session.frame.slots["duration"])
         self.assertIn("1 or 2 hours", turn.response)
 
+    def test_booking_must_start_on_the_hour(self):
+        for phrase in ("9:30pm", "9.30pm"):
+            with self.subTest(phrase=phrase):
+                self.bot = DialogueManager(self.matcher, self.qa, clock=lambda: NOW)
+                turn = self.bot.process(f"Book tennis tomorrow at {phrase} for an hour")
+                self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+                self.assertIsNone(self.bot.session.frame.slots["start_time"])
+                self.assertIn("on the hour", turn.response)
+
     def test_booking_must_finish_by_closing(self):
-        turn = self.bot.process("Book tennis tomorrow at 9:30pm for an hour")
+        turn = self.bot.process("Book tennis tomorrow at 9pm for 2 hours")
         self.assertEqual(self.bot.session.pending_question.expected, "start_time")
         self.assertIsNone(self.bot.session.frame.slots["start_time"])
-        self.assertIn("21:00", turn.response)
+        self.assertIn("20:00", turn.response)
 
     def test_end_at_closing_is_acceptable(self):
         self.bot.process("Book tennis tomorrow at 9pm for an hour")
@@ -175,6 +185,30 @@ class TestBookingCollection(unittest.TestCase):
         turn = self.bot.process("Book tennis tomorrow at 6pm for 2-3 hours")
         self.assertIsNone(self.bot.session.frame.slots["duration"])
         self.assertEqual(self.bot.session.pending_question.expected, "duration")
+
+    def test_explicit_named_month_correction_must_not_use_bare_ordinal(self):
+        self.bot.process("Book tennis tomorrow at 6pm for an hour")
+        turn = self.bot.process("make it the 20th of December")
+        self.assertIsNone(self.bot.session.frame.slots["date"])
+        self.assertEqual(self.bot.session.pending_question.expected, "date")
+        self.assertIn("14 days", turn.response)
+
+    def test_ambiguous_draft_time_correction_clears_stale_time(self):
+        self.bot.process("Book tennis tomorrow at 6pm for an hour")
+        turn = self.bot.process("make it 8")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+        self.assertIn("08:00", turn.response)
+        self.assertIn("20:00", turn.response)
+
+    def test_invalid_draft_duration_correction_clears_stale_duration(self):
+        self.bot.process("Book tennis tomorrow at 6pm for an hour")
+        turn = self.bot.process("make it an hour or two")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
+        self.assertIsNone(self.bot.session.frame.slots["duration"])
+        self.assertEqual(self.bot.session.pending_question.expected, "duration")
+        self.assertIn("1 or 2 hours", turn.response)
 
     def test_decline_discards_draft(self):
         self.bot.process("Book badminton tomorrow at 6pm for an hour")

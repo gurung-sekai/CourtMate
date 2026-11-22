@@ -64,11 +64,17 @@ def collect_details(
 
     previous = dict(frame.slots)
     result = extract_entities(text, now=now)
+    correcting = re.search(
+        r"\b(?:make it|change(?: it)? to|move(?: it)? to|actually|instead|rather|yes but)\b",
+        text, re.IGNORECASE,
+    ) is not None
 
     # Fill duration before time so duration may disambiguate "at 9".
     for slot in ("sport", "date", "duration", "start_time"):
         matches = [entity for entity in result.entities if entity.slot == slot]
         if len(matches) != 1:
+            if matches and correcting:
+                frame.slots[slot] = None
             continue
         entity = matches[0]
         value = entity.value if entity.status == "resolved" else None
@@ -96,6 +102,8 @@ def collect_details(
                 value = allowed[0]
 
         if value is None:
+            if correcting:
+                frame.slots[slot] = None
             continue
         before = text[max(0, entity.span[0] - 15):entity.span[0]]
         if re.search(r"\b(?:not|no|instead of)\s*$", before, re.IGNORECASE):
@@ -180,7 +188,15 @@ def collect_details(
     notice = validation_notice
     if problem is not None and not validation_notice:
         if problem.status == "ambiguous" and problem.candidates:
-            notice = f"That could mean {' or '.join(map(str, problem.candidates))}. "
+            if missing == "start_time" and all(
+                isinstance(candidate, str) and candidate.endswith(("30", "15", "45"))
+                for candidate in problem.candidates
+            ):
+                notice = "Bookings must start on the hour (for example, 18:00). "
+            else:
+                notice = f"That could mean {' or '.join(map(str, problem.candidates))}. "
+        elif problem.status == "ambiguous" and missing == "duration":
+            notice = "Please choose one duration: 1 or 2 hours. "
         elif problem.status == "unsupported":
             notice = "That sport isn't supported. "
         else:

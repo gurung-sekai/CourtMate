@@ -214,6 +214,16 @@ def validate_start_time(
                 ),
             )
 
+    # Phase 0: reservations begin on the hour, not at half-hour times.
+    if start_time.minute != 0:
+        return (
+            ValidationIssue(
+                field="start_time",
+                code="not_on_the_hour",
+                message="Bookings must start on the hour (for example, 19:00).",
+            ),
+        )
+
     # 5. The start time is valid.
     return ()
 

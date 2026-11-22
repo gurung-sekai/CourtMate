@@ -94,7 +94,7 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
 DATE_PATTERN = re.compile(
     r"\b(?:today|tomorrow)\b"
     r"|\b(?P<weekday>(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
-    r"|\b(?P<named_day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?"
+    r"|\b(?:the\s+)?(?P<named_day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?"
     r"(?P<named_month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b"
     r"|\b(?P<month_first>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
     r"\s+(?P<month_first_day>\d{1,2})(?:st|nd|rd|th)?\b"
@@ -214,8 +214,10 @@ TIME_PATTERN = re.compile(
     r"|\b(?P<special>noon|midnight)\b"
     r"|(?<![\w/])(?P<colon_hour>\d{1,2}):(?P<minute>\d{2})"
     r"\s*(?P<colon_suffix>am|pm)?\b"
+    r"|(?<![\w/])(?P<dot_hour>\d{1,2})\.(?P<dot_minute>\d{2})\s*(?P<dot_suffix>am|pm)\b"
     r"|(?<![\w/])(?P<ampm_hour>\d{1,2})\s*(?P<ampm_suffix>am|pm)\b"
-    r"|\bat\s+(?P<at_hour>\d{1,2})\b(?!:)"
+    r"|\b(?:make\s+it|change\s+to|move\s+to)\s+(?P<change_hour>\d{1,2})\b(?!\s*(?:am|pm|:|\.\d))"
+    r"|\bat\s+(?P<at_hour>\d{1,2})\b(?!:)
     r"(?!\s*(?:hours?|hrs?|minutes?|mins?)\b)",
     re.IGNORECASE,
 )
@@ -254,7 +256,8 @@ def extract_times(text: str) -> tuple[EntityMatch, ...]:
         value: str | None = None
         candidates: tuple[str, ...] = ()
         status: EntityStatus = "resolved"
-        suffix = match.group("colon_suffix") or match.group("ampm_suffix")
+        suffix = (match.group("colon_suffix") or match.group("ampm_suffix")
+                  or match.group("dot_suffix"))
         suffix = suffix.casefold() if suffix else None
 
         if match.group("special"):
@@ -268,12 +271,16 @@ def extract_times(text: str) -> tuple[EntityMatch, ...]:
                 hour = int(match.group("colon_hour"))
                 minute = int(match.group("minute"))
                 source = "colon"
+            elif match.group("dot_hour") is not None:
+                hour = int(match.group("dot_hour"))
+                minute = int(match.group("dot_minute"))
+                source = "dot"
             elif match.group("ampm_hour") is not None:
                 hour = int(match.group("ampm_hour"))
                 minute = 0
                 source = "ampm"
             else:
-                hour = int(match.group("at_hour"))
+                hour = int(match.group("change_hour") or match.group("at_hour"))
                 minute = 0
                 source = "at"
 
@@ -337,7 +344,7 @@ DURATION_PATTERN = re.compile(
     r"(?<!\w)(?:"
     r"(?P<half>half\s+an?\s+hour)"
     r"|(?P<amount>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
-    r"\s*(?P<unit>hours?|hrs?|minutes?|mins?)"
+    r"\s*(?P<unit>hours?|hrs?|h|minutes?|mins?)"
     r")(?!\w)",
     re.IGNORECASE,
 )
@@ -347,6 +354,29 @@ DURATION_PATTERN = re.compile(
 DURATION_RANGE_PATTERN = re.compile(
     r"(?<!\w)(?:\d+|one|two|three|four|five)\s*(?:-|–|—|to)\s*"
     r"(?:\d+|one|two|three|four|five)\s*(?:hours?|hrs?|minutes?|mins?)\b",
+    re.IGNORECASE,
+)
+
+DURATION_ALTERNATIVE_PATTERN = re.compile(
+    r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s*(?:hours?|hrs?)\s+or\s+"
+    r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"(?:\s*(?:hours?|hrs?))?\b",
+    re.IGNORECASE,
+)
+INCOMPLETE_DURATION_PATTERN = re.compile(
+    r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s*(?:hours?|hrs?)\s+\d{1,2}\b"
+    r"(?!\s*(?:minutes?|mins?)\b)",
+    re.IGNORECASE,
+)
+DECIMAL_DURATION_PATTERN = re.compile(
+    r"(?<![\w.])\d+\.\d+\s*(?:hours?|hrs?|minutes?|mins?)\b",
+    re.IGNORECASE,
+)
+SPOKEN_HALF_DURATION_PATTERN = re.compile(
+    r"(?<!\w)(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s+and\s+a\s+half\s*(?:hours?|hrs?)\b",
     re.IGNORECASE,
 )
 
@@ -377,10 +407,27 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     """Extract durations in minutes without double-counting text spans."""
     entities = []
 
-    for match in DURATION_RANGE_PATTERN.finditer(text):
+    for pattern in (
+        DURATION_RANGE_PATTERN, DURATION_ALTERNATIVE_PATTERN,
+        INCOMPLETE_DURATION_PATTERN, DECIMAL_DURATION_PATTERN,
+    ):
+        for match in pattern.finditer(text):
+            if any(match.start() < e.span[1] and e.span[0] < match.end()
+                   for e in entities):
+                continue
+            entities.append(EntityMatch(
+                slot="duration", text=match.group(), span=match.span(),
+                value=None, status="ambiguous",
+            ))
+
+    for match in SPOKEN_HALF_DURATION_PATTERN.finditer(text):
+        if any(match.start() < e.span[1] and e.span[0] < match.end()
+               for e in entities):
+            continue
+        hours = parse_duration_amount(match.group("hours"))
         entities.append(EntityMatch(
             slot="duration", text=match.group(), span=match.span(),
-            value=None, status="ambiguous",
+            value=hours * 60 + 30, status="resolved",
         ))
 
     for match in HALF_ADDED_DURATION_PATTERN.finditer(text):
