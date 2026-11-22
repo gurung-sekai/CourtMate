@@ -54,7 +54,9 @@ class TestBookingCollection(unittest.TestCase):
 
     def test_ordinal_month_rollover_integrates_with_dialogue(self):
         turn = self.bot.process("Book tennis on the 2nd at 7pm for an hour")
-        self.assertEqual(self.bot.session.frame.slots["date"], "2026-12-02")
+        # The extractor understands 2 December, but the 14-day policy
+        # correctly rejects it rather than retaining an invalid draft.
+        self.assertIsNone(self.bot.session.frame.slots["date"])
         self.assertEqual(self.bot.session.pending_question.expected, "date")
         self.assertIn("14 days", turn.response)
 
