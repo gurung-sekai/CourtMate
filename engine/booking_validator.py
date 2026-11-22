@@ -4,7 +4,7 @@
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, time
-from zoneinfo import ZoneInfo
+from engine.uk_clock import to_uk_time
 
 from engine.session import BookingFrame
 
@@ -17,7 +17,6 @@ class BookingPolicy:
     max_advance_days: int = 14
     opening_time: time = time(8, 0)
     closing_time: time = time(22, 0)
-    timezone_name: str = "Europe/London"
 
 
 @dataclass(frozen=True)
@@ -200,7 +199,7 @@ def validate_start_time(
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")
 
-    local_now = now.astimezone(ZoneInfo(policy.timezone_name))
+    local_now = to_uk_time(now)
     if booking_date == local_now.date():
         current_time = local_now.time().replace(tzinfo=None)
 

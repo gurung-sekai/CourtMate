@@ -25,7 +25,7 @@ Implemented:
 python -m pip install -r requirements.txt
 ```
 
-On Windows, activate your virtual environment first if you use one; `tzdata` supplies IANA time zones for `zoneinfo` where system time zone data is unavailable.
+CourtMate uses only the Python standard library for UK civil time and BST transitions; no third-party time-zone database is required.
 
 ## Run the chatbot
 
@@ -63,10 +63,10 @@ Automated checks also run on pushes and pull requests via GitHub Actions.
 
 ```python
 from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import timezone
 from engine.entity_extractor import extract_entities
 
-now = datetime(2026, 11, 16, 14, 0, tzinfo=ZoneInfo("Europe/London"))
+now = datetime(2026, 11, 16, 14, 0, tzinfo=timezone.utc)
 result = extract_entities(
     "Book badminton tomorrow at 6pm for 2 hours 30 minutes",
     now=now,

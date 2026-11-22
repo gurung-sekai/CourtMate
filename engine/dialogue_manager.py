@@ -4,7 +4,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import timezone
+from engine.uk_clock import to_uk_time
 
 from engine.booking_dialogue import collect_details, pending_prompt
 from engine.entity_extractor import extract_entities
@@ -73,7 +74,7 @@ class DialogueManager:
     ) -> None:
         self.matcher = matcher
         self.qa_retriever = qa_retriever
-        self.clock = clock or (lambda: datetime.now(ZoneInfo("Europe/London")))
+        self.clock = clock or (lambda: to_uk_time(datetime.now(timezone.utc)))
         self.session = SessionState()
 
     def _choice_prompt(self, question: PendingQuestion) -> str:

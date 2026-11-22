@@ -2,14 +2,14 @@
 
 import unittest
 from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import timezone
 
 from engine.entity_extractor import extract_entities
 
 
 FROZEN_NOW = datetime(
     2026, 11, 16, 14, 0,
-    tzinfo=ZoneInfo("Europe/London"),
+    tzinfo=timezone.utc,
 )
 
 

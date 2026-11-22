@@ -3,14 +3,14 @@
 import unittest
 from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from datetime import timezone
 
 from engine.dialogue_manager import DialogueManager
 from engine.matcher_factory import build_matcher
 from engine.qa_retriever import QARetriever
 from engine.session import DialoguePhase
 
-NOW = datetime(2026, 11, 16, 14, 0, tzinfo=ZoneInfo("Europe/London"))
+NOW = datetime(2026, 11, 16, 14, 0, tzinfo=timezone.utc)
 
 
 class TestBookingCollection(unittest.TestCase):

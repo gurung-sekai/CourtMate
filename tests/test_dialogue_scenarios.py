@@ -4,7 +4,7 @@
 import unittest
 from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from datetime import timezone
 
 from engine.dialogue_manager import DialogueManager
 from engine.matcher_factory import build_matcher
@@ -166,7 +166,7 @@ class TestDialogueScenarios(unittest.TestCase):
 
         manager = DialogueManager(
             self.matcher, self.qa,
-            clock=lambda: datetime(2026, 11, 16, 14, 0, tzinfo=ZoneInfo('Europe/London')),
+            clock=lambda: datetime(2026, 11, 16, 14, 0, tzinfo=timezone.utc),
         )
 
         for index, step in enumerate(scenario["steps"], start=1):

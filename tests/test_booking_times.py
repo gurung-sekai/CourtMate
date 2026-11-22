@@ -3,7 +3,7 @@
 
 import unittest
 from datetime import date, datetime, timezone
-from zoneinfo import ZoneInfo
+from datetime import timezone
 
 from engine.booking_validator import (
     BookingPolicy,
@@ -16,7 +16,7 @@ class TestBookingTimes(unittest.TestCase):
     def setUp(self):
         self.now = datetime(
             2026, 11, 16, 14, 0,
-            tzinfo=ZoneInfo("Europe/London")
+            tzinfo=timezone.utc
         )
 
         self.policy = BookingPolicy(
