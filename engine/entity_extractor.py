@@ -93,10 +93,27 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
 # UK day/month[/year], and the simple relative dates used in this stage.
 DATE_PATTERN = re.compile(
     r"\b(?:today|tomorrow)\b"
+    r"|\b(?P<weekday>(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
+    r"|\b(?P<named_day>\d{1,2})(?:st|nd|rd|th)?\s+"
+    r"(?P<named_month>january|february|march|april|may|june|july|august|september|october|november|december)\b"
+    r"|\b(?:the\s+)?(?P<ordinal_day>\d{1,2})(?:st|nd|rd|th)\b"
     r"|(?<!\d)(?P<day>\d{1,2})/(?P<month>\d{1,2})"
     r"(?:/(?P<year>\d{4}))?(?![\d/])",
     re.IGNORECASE,
 )
+
+WEEKDAYS = {
+    name: index for index, name in enumerate(
+        ("monday", "tuesday", "wednesday", "thursday",
+         "friday", "saturday", "sunday")
+    )
+}
+MONTHS = {
+    name: index for index, name in enumerate(
+        ("january", "february", "march", "april", "may", "june",
+         "july", "august", "september", "october", "november", "december"), 1
+    )
+}
 
 
 def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
@@ -112,9 +129,20 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
             resolved_date = now.date()
         elif relative == "tomorrow":
             resolved_date = now.date() + timedelta(days=1)
+        elif match.group("weekday") is not None:
+            spoken = match.group("weekday").casefold().split()
+            desired = WEEKDAYS[spoken[-1]]
+            days_ahead = (desired - now.weekday()) % 7
+            if len(spoken) == 2:
+                days_ahead += 7
+            resolved_date = now.date() + timedelta(days=days_ahead)
         else:
-            day = int(match.group("day"))
-            month = int(match.group("month"))
+            day = int(match.group("named_day") or match.group("ordinal_day")
+                      or match.group("day"))
+            month = (MONTHS[match.group("named_month").casefold()]
+                     if match.group("named_month") else
+                     now.month if match.group("ordinal_day") else
+                     int(match.group("month")))
             explicit_year = match.group("year")
             years = (
                 (int(explicit_year),)

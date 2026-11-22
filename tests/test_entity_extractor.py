@@ -40,6 +40,18 @@ class TestEntityExtractor(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertEqual(self.extract(phrase).values.get("sport"), "badminton")
 
+    def test_spoken_weekdays_and_named_dates(self):
+        cases = {
+            "Friday": "2026-11-20",
+            "next Friday": "2026-11-27",
+            "the 20th": "2026-11-20",
+            "20 November": "2026-11-20",
+            "2 January": "2027-01-02",
+        }
+        for utterance, expected in cases.items():
+            with self.subTest(utterance=utterance):
+                self.assertEqual(self.extract(utterance).values.get("date"), expected)
+
     def test_unsupported_table_tennis(self):
         result = self.extract("table tennis")
         self.assertNotIn("sport", result.values)
