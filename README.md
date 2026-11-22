@@ -2,7 +2,7 @@
 
 CourtMate is a Python command-line prototype for a **fictional university sports court booking assistant**, developed as practice for COMP3074 Human–AI Interaction at the University of Nottingham.
 
-## Current status (Phase 4.2: draft booking collection)
+## Current status (Phase 4.3: safe draft collection and partial validation)
 
 Implemented:
 - A custom unigram/bigram TF-IDF vectoriser, cosine similarity search, and similarity-based intent recognition.
@@ -12,9 +12,12 @@ Implemented:
 - A modular dialogue manager, structured interpretations, and optional local JSONL logs.
 - A booking entity extractor for supported sports, relative and numeric UK dates, clock times, and durations. Extracted values include source spans and ambiguity statuses.
 - Contextual draft booking conversations: missing slot questions, corrections, clarification, QA detours, help, resetting, and safe acknowledgement of unfinished reservations.
+- Standard-library-only UK clock handling and reproducible boundary tests (including BST changes).
+- Sport, date and start-time validation; date/time rules now run during draft collection.
+- Common spoken dates (weekdays, named months and ordinals) and safe handling of time ranges/end-time expressions.
 - Unit tests and scenario-based regression tests.
 
-**Not implemented yet:** The CLI does *not* create, change, cancel, or persist reservations. It collects a **draft** only; saying `yes` does not create a booking. Availability checking, business-rule validation, persistence, live booking confirmation, and usability evaluation are future work.
+**Not implemented yet:** The CLI does *not* create, change, cancel, or persist reservations. It collects a **draft** only; saying `yes` does not create a booking. Duration and closing-time validation, complete booking-frame validation, availability checking, persistence, live booking confirmation, and usability evaluation are future work.
 
 ## Requirements
 
@@ -76,7 +79,7 @@ print(result.values)
 #  'start_time': '18:00', 'duration': 150}
 ```
 
-Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and durations use integer minutes. Extraction is separate from business rules: opening hours, allowed durations, reservation window, and conflict handling must be validated by the booking service when implemented.
+Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and durations use integer minutes. Extraction is separate from business rules: supported sports, the 14-day booking window, and start-time opening hours are checked during draft collection. Duration, conflict handling and actual reservation transactions are not implemented yet. The ambiguous expression `from 6 to 8pm` is deliberately not silently interpreted as a start time; users must clarify.
 
 ## Structure
 
@@ -84,6 +87,8 @@ Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and duratio
 - `engine/intent_matcher.py` / `engine/matcher_factory.py`: intent matching and production/test configuration.
 - `engine/qa_retriever.py`: general dataset retrieval.
 - `engine/entity_extractor.py`: slot extraction without transaction side effects.
+- `engine/booking_validator.py`: configurable sport, date and start-time rules.
+- `engine/uk_clock.py`: standard-library UK civil time and BST conversion.
 - `engine/session.py`, `engine/interpretation.py`, `engine/dialogue_manager.py`: dialogue models and routing.
 - `engine/identity.py`, `engine/nlg.py`: identity and response templates.
 - `engine/conversation_logger.py`: optional JSONL logging.
