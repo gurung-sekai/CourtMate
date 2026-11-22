@@ -357,6 +357,15 @@ DURATION_RANGE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Shared-unit alternatives ("1 or 2 hours") must never become a firm duration.
+DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN = re.compile(
+    r"(?<!\\w)(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\\s+or\\s+"
+    r"(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\\s*(?:hours?|hrs?|h)\\b",
+    re.IGNORECASE,
+)
+
 DURATION_ALTERNATIVE_PATTERN = re.compile(
     r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
     r"\s*(?:hours?|hrs?)\s+or\s+"
@@ -408,8 +417,9 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     entities = []
 
     for pattern in (
-        DURATION_RANGE_PATTERN, DURATION_ALTERNATIVE_PATTERN,
-        INCOMPLETE_DURATION_PATTERN, DECIMAL_DURATION_PATTERN,
+        DURATION_RANGE_PATTERN, DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN,
+        DURATION_ALTERNATIVE_PATTERN, INCOMPLETE_DURATION_PATTERN,
+        DECIMAL_DURATION_PATTERN,
     ):
         for match in pattern.finditer(text):
             if any(match.start() < e.span[1] and e.span[0] < match.end()

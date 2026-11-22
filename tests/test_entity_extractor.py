@@ -69,6 +69,17 @@ class TestEntityExtractor(unittest.TestCase):
                     self.assertEqual(len(date_matches), 1)
                     self.assertEqual(date_matches[0].text, phrase)
 
+    def test_shared_unit_duration_alternatives_are_ambiguous(self):
+        for phrase in ("1 or 2 hours", "one or two hours"):
+            with self.subTest(phrase=phrase):
+                result = self.extract(phrase)
+                self.assertNotIn("duration", result.values)
+                matches = [e for e in result.entities if e.slot == "duration"]
+                self.assertEqual(len(matches), 1)
+                self.assertEqual(matches[0].status, "ambiguous")
+                self.assertEqual(matches[0].text, phrase)
+                self.assertEqual(matches[0].span, (0, len(phrase)))
+
     def test_silent_duration_misreads_are_flagged(self):
         for phrase in ("an hour or two", "1hr 30", "1.5 hours"):
             with self.subTest(phrase=phrase):

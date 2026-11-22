@@ -181,6 +181,19 @@ class TestBookingCollection(unittest.TestCase):
         self.bot.process("Book tennis tomorrow at 9pm for an hour")
         self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
 
+    def test_shared_unit_duration_choices_cannot_complete_draft(self):
+        for phrase in ("1 or 2 hours", "one or two hours"):
+            with self.subTest(phrase=phrase):
+                self.setUp()
+                turn = self.bot.process(
+                    f"Book tennis tomorrow at 6pm for {phrase}"
+                )
+                self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
+                self.assertIsNone(self.bot.session.frame.slots["duration"])
+                self.assertEqual(self.bot.session.pending_question.expected, "duration")
+                self.assertIn("1 or 2 hours", turn.response)
+                self.assertNotIn("I've recorded the following draft", turn.response)
+
     def test_duration_range_reprompts_not_wrong_value(self):
         turn = self.bot.process("Book tennis tomorrow at 6pm for 2-3 hours")
         self.assertIsNone(self.bot.session.frame.slots["duration"])
