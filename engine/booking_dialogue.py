@@ -6,9 +6,11 @@ no access to a database or booking service.
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
-from engine.booking_validator import BookingPolicy, validate_date, validate_start_time
+from engine.booking_validator import (
+    BookingPolicy, validate_date, validate_duration, validate_start_time,
+)
 from engine.uk_clock import to_uk_time
 from engine.entity_extractor import extract_entities
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
@@ -19,8 +21,11 @@ SLOT_PROMPTS = {
     "sport": "Which sport would you like: badminton or tennis?",
     "date": "What date would you like? Say 'tomorrow' or a UK date like '21/11'.",
     "start_time": "What time would you like? Please include am/pm or use 24-hour time.",
-    "duration": "How long would you like the court for? For example, 'one hour'.",
+    "duration": "How long would you like the court for: 1 or 2 hours?",
 }
+
+
+BOOKING_POLICY = BookingPolicy(allowed_sports=frozenset({"badminton", "tennis"}))
 
 
 @dataclass(frozen=True)
@@ -60,20 +65,46 @@ def collect_details(
     previous = dict(frame.slots)
     result = extract_entities(text, now=now)
 
-    for slot in SLOT_ORDER:
+    # Fill duration before time so duration may disambiguate "at 9".
+    for slot in ("sport", "date", "duration", "start_time"):
         matches = [entity for entity in result.entities if entity.slot == slot]
-        if len(matches) != 1 or matches[0].status != "resolved":
+        if len(matches) != 1:
             continue
         entity = matches[0]
+        value = entity.value if entity.status == "resolved" else None
+
+        # Use booking policy to remove impossible AM/PM interpretations.
+        # Only make the choice when exactly one candidate is bookable.
+        if slot == "start_time" and entity.status == "ambiguous" and entity.candidates:
+            candidate_date = frame.slots["date"]
+            if isinstance(candidate_date, str):
+                day = date.fromisoformat(candidate_date)
+            else:
+                day = to_uk_time(now).date() + timedelta(days=1)
+            allowed = [
+                candidate for candidate in entity.candidates
+                if isinstance(candidate, str)
+                and not validate_start_time(candidate, booking_date=day,
+                                            now=now, policy=BOOKING_POLICY)
+                and not (
+                    isinstance(frame.slots["duration"], int)
+                    and validate_duration(frame.slots["duration"],
+                                          start_time=candidate, policy=BOOKING_POLICY)
+                )
+            ]
+            if len(allowed) == 1:
+                value = allowed[0]
+
+        if value is None:
+            continue
         before = text[max(0, entity.span[0] - 15):entity.span[0]]
-        # Prevent simple negative mentions from being entered as positive slots.
         if re.search(r"\b(?:not|no|instead of)\s*$", before, re.IGNORECASE):
             continue
-        frame.slots[slot] = entity.value
+        frame.slots[slot] = value
 
     # Enforce implemented business rules before treating a draft as ready.
     # Duration and availability checks will be added in later phases.
-    policy = BookingPolicy(allowed_sports=frozenset({"badminton", "tennis"}))
+    policy = BOOKING_POLICY
     validation_notice = ""
     date_value = frame.slots["date"]
     if date_value is not None:
@@ -94,6 +125,18 @@ def collect_details(
         if time_issues:
             validation_notice = time_issues[0].message + " "
             frame.slots["start_time"] = None
+
+    duration_value = frame.slots["duration"]
+    if duration_value is not None:
+        duration_issues = validate_duration(
+            duration_value, start_time=frame.slots["start_time"],
+            policy=policy,
+        )
+        if duration_issues:
+            issue = duration_issues[0]
+            if not validation_notice:
+                validation_notice = issue.message + " "
+            frame.slots[issue.field] = None
 
     changed = frame.slots != previous
     missing = next((key for key in SLOT_ORDER if frame.slots[key] is None), None)

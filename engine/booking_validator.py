@@ -189,9 +189,10 @@ def validate_start_time(
                 field="start_time",
                 code="outside_opening_hours",
                 message=(
-                    "Bookings must start between "
-                    f"{policy.opening_time.strftime('%H:%M')} and "
-                    f"{policy.closing_time.strftime('%H:%M')}."
+                    "The centre is open from "
+                    f"{policy.opening_time.strftime('%H:%M')} to "
+                    f"{policy.closing_time.strftime('%H:%M')}. "
+                    "Bookings must finish by closing time."
                 )
             ),
         )

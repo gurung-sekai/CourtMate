@@ -84,14 +84,13 @@ class TestBookingCollection(unittest.TestCase):
         })
         self.assertIn("No reservation has been made", turn.response)
 
-    def test_ambiguous_time_never_fills_slot(self):
+    def test_time_ambiguity_resolved_by_opening_hours(self):
         self.bot.process("Book badminton")
         self.bot.process("tomorrow")
         turn = self.bot.process("half six")
-        self.assertEqual(turn.action, "reprompt")
-        self.assertIsNone(self.bot.session.frame.slots["start_time"])
-        self.assertIn("18:30", turn.response)
-        self.assertEqual(self.bot.process("6:30pm").action, "fill_slot")
+        self.assertEqual(turn.action, "fill_slot")
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "18:30")
+        self.assertEqual(self.bot.session.pending_question.expected, "duration")
 
     def test_sport_correction(self):
         self.bot.process("Book badminton")
@@ -144,6 +143,38 @@ class TestBookingCollection(unittest.TestCase):
         self.assertEqual(self.bot.session.frame.slots["start_time"], "20:00")
         self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
         self.assertIn("No booking has been made", turn.response)
+
+    def test_at_7_resolves_to_evening(self):
+        turn = self.bot.process("Book tennis tomorrow at 7 for an hour")
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "19:00")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
+
+    def test_both_valid_time_readings_request_clarification(self):
+        turn = self.bot.process("Book tennis tomorrow at 8 for an hour")
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+        self.assertIn("20:00", turn.response)
+
+    def test_duration_rejected_during_collection(self):
+        turn = self.bot.process("Book tennis tomorrow at 6pm for 90 minutes")
+        self.assertEqual(self.bot.session.pending_question.expected, "duration")
+        self.assertIsNone(self.bot.session.frame.slots["duration"])
+        self.assertIn("1 or 2 hours", turn.response)
+
+    def test_booking_must_finish_by_closing(self):
+        turn = self.bot.process("Book tennis tomorrow at 9:30pm for an hour")
+        self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertIn("21:00", turn.response)
+
+    def test_end_at_closing_is_acceptable(self):
+        self.bot.process("Book tennis tomorrow at 9pm for an hour")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
+
+    def test_duration_range_reprompts_not_wrong_value(self):
+        turn = self.bot.process("Book tennis tomorrow at 6pm for 2-3 hours")
+        self.assertIsNone(self.bot.session.frame.slots["duration"])
+        self.assertEqual(self.bot.session.pending_question.expected, "duration")
 
     def test_decline_discards_draft(self):
         self.bot.process("Book badminton tomorrow at 6pm for an hour")
