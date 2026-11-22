@@ -17,6 +17,7 @@ class BookingPolicy:
     max_advance_days: int = 14
     opening_time: time = time(8, 0)
     closing_time: time = time(22, 0)
+    allowed_durations: tuple[int, ...] = (60, 120)
 
 
 @dataclass(frozen=True)
@@ -216,3 +217,42 @@ def validate_start_time(
     return ()
 
 
+
+def validate_duration(
+    value: str | int | None,
+    *,
+    start_time: str | int | None,
+    policy: BookingPolicy,
+) -> tuple[ValidationIssue, ...]:
+    """Validate an allowed duration and the resulting closing time."""
+    if value is None or value == "":
+        return (ValidationIssue("duration", "missing_duration",
+                                "How long would you like to book for?"),)
+
+    if type(value) is not int:
+        return (ValidationIssue("duration", "invalid_duration",
+                                "Please give the duration in minutes."),)
+
+    if value not in policy.allowed_durations:
+        return (ValidationIssue("duration", "unsupported_duration",
+                                "Bookings are 1 or 2 hours."),)
+
+    # Standalone validation cannot check a finishing time without a valid start.
+    if not isinstance(start_time, str) or not re.fullmatch(r"\d{2}:\d{2}", start_time):
+        return ()
+    try:
+        start = time.fromisoformat(start_time)
+    except ValueError:
+        return ()
+
+    finish_minutes = start.hour * 60 + start.minute + value
+    close_minutes = policy.closing_time.hour * 60 + policy.closing_time.minute
+    if finish_minutes > close_minutes:
+        latest_start = close_minutes - value
+        suggestion = f"{latest_start // 60:02d}:{latest_start % 60:02d}"
+        return (ValidationIssue(
+            "start_time", "booking_exceeds_closing",
+            f"A {value // 60}-hour booking must start by {suggestion} "
+            "to finish before the centre closes.",
+        ),)
+    return ()

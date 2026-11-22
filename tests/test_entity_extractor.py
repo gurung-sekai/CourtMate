@@ -75,6 +75,23 @@ class TestEntityExtractor(unittest.TestCase):
                     for e in result.entities
                 ))
 
+    def test_abbreviated_months(self):
+        cases = {"3 Dec": "2026-12-03", "Dec 3": "2026-12-03",
+                 "2 Jan": "2027-01-02", "Sep 5": "2027-09-05"}
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self.extract(text).values.get("date"), expected)
+
+    def test_duration_ranges_are_not_silently_accepted(self):
+        for text in ("2-3 hours", "1–2 hours", "1 to 2 hours"):
+            with self.subTest(text=text):
+                result = self.extract(text)
+                self.assertNotIn("duration", result.values)
+                self.assertTrue(any(
+                    e.slot == "duration" and e.status == "ambiguous"
+                    for e in result.entities
+                ))
+
     def test_spoken_weekdays_and_named_dates(self):
         cases = {
             "Friday": "2026-11-20",

@@ -95,8 +95,8 @@ DATE_PATTERN = re.compile(
     r"\b(?:today|tomorrow)\b"
     r"|\b(?P<weekday>(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
     r"|\b(?P<named_day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?"
-    r"(?P<named_month>january|february|march|april|may|june|july|august|september|october|november|december)\b"
-    r"|\b(?P<month_first>january|february|march|april|may|june|july|august|september|october|november|december)"
+    r"(?P<named_month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b"
+    r"|\b(?P<month_first>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
     r"\s+(?P<month_first_day>\d{1,2})(?:st|nd|rd|th)?\b"
     r"|\b(?:the\s+)?(?P<ordinal_day>\d{1,2})(?:st|nd|rd|th)\b"
     r"|(?<!\d)(?P<day>\d{1,2})/(?P<month>\d{1,2})"
@@ -111,7 +111,7 @@ WEEKDAYS = {
     )
 }
 MONTHS = {
-    name: index for index, name in enumerate(
+    name[:3]: index for index, name in enumerate(
         ("january", "february", "march", "april", "may", "june",
          "july", "august", "september", "october", "november", "december"), 1
     )
@@ -160,7 +160,7 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
                         resolved_date = candidate
                         break
             else:
-                month = (MONTHS[named_month.casefold()] if named_month
+                month = (MONTHS[named_month.casefold()[:3]] if named_month
                          else int(match.group("month")))
                 years = (
                     (int(explicit_year),)
@@ -344,6 +344,12 @@ DURATION_PATTERN = re.compile(
 
 # Match compound durations first, so their two quantities cannot overlap
 # with separate duration matches.
+DURATION_RANGE_PATTERN = re.compile(
+    r"(?<!\w)(?:\d+|one|two|three|four|five)\s*(?:-|–|—|to)\s*"
+    r"(?:\d+|one|two|three|four|five)\s*(?:hours?|hrs?|minutes?|mins?)\b",
+    re.IGNORECASE,
+)
+
 HALF_ADDED_DURATION_PATTERN = re.compile(
     r"(?<!\w)(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
     r"\s*(?:hours?|hrs?)\s+and\s+a\s+half\b", re.IGNORECASE,
@@ -371,7 +377,16 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     """Extract durations in minutes without double-counting text spans."""
     entities = []
 
+    for match in DURATION_RANGE_PATTERN.finditer(text):
+        entities.append(EntityMatch(
+            slot="duration", text=match.group(), span=match.span(),
+            value=None, status="ambiguous",
+        ))
+
     for match in HALF_ADDED_DURATION_PATTERN.finditer(text):
+        if any(match.start() < e.span[1] and e.span[0] < match.end()
+               for e in entities):
+            continue
         hours = parse_duration_amount(match.group("hours"))
         entities.append(EntityMatch(
             slot="duration", text=match.group(), span=match.span(),
