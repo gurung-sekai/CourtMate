@@ -217,7 +217,7 @@ TIME_PATTERN = re.compile(
     r"|(?<![\w/])(?P<dot_hour>\d{1,2})\.(?P<dot_minute>\d{2})\s*(?P<dot_suffix>am|pm)\b"
     r"|(?<![\w/])(?P<ampm_hour>\d{1,2})\s*(?P<ampm_suffix>am|pm)\b"
     r"|\b(?:make\s+it|change\s+to|move\s+to)\s+(?P<change_hour>\d{1,2})\b(?!\s*(?:am|pm|:|\.\d))"
-    r"|\bat\s+(?P<at_hour>\d{1,2})\b(?!:)"
+    r"|\bat\s+(?P<at_hour>\d{1,2})\b(?![:.])"
     r"(?!\s*(?:hours?|hrs?|minutes?|mins?)\b)",
     re.IGNORECASE,
 )
@@ -361,7 +361,7 @@ DURATION_ALTERNATIVE_PATTERN = re.compile(
     r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
     r"\s*(?:hours?|hrs?)\s+or\s+"
     r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
-    r"(?:\s*(?:hours?|hrs?))?\b",
+    r"\b(?!\s*(?:hours?|hrs?)\b)",
     re.IGNORECASE,
 )
 INCOMPLETE_DURATION_PATTERN = re.compile(
