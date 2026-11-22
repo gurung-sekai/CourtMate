@@ -34,7 +34,7 @@ class TestBookingCollection(unittest.TestCase):
         turn = self.bot.process("Book tennis tomorrow at 11pm for an hour")
         self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
         self.assertIsNone(self.bot.session.frame.slots["start_time"])
-        self.assertIn("start between", turn.response)
+        self.assertIn("Bookings must finish by closing time", turn.response)
 
     def test_date_outside_booking_window_reprompts(self):
         turn = self.bot.process("Book tennis 01/12 at 6pm for an hour")
