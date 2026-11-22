@@ -6,8 +6,10 @@ no access to a database or booking service.
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
+from engine.booking_validator import BookingPolicy, validate_date, validate_start_time
+from engine.uk_clock import to_uk_time
 from engine.entity_extractor import extract_entities
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
@@ -69,6 +71,30 @@ def collect_details(
             continue
         frame.slots[slot] = entity.value
 
+    # Enforce implemented business rules before treating a draft as ready.
+    # Duration and availability checks will be added in later phases.
+    policy = BookingPolicy(allowed_sports=frozenset({"badminton", "tennis"}))
+    validation_notice = ""
+    date_value = frame.slots["date"]
+    if date_value is not None:
+        date_issues = validate_date(
+            date_value, today=to_uk_time(now).date(), policy=policy
+        )
+        if date_issues:
+            validation_notice = date_issues[0].message + " "
+            frame.slots["date"] = None
+
+    time_value = frame.slots["start_time"]
+    date_value = frame.slots["date"]
+    if time_value is not None and isinstance(date_value, str):
+        time_issues = validate_start_time(
+            time_value, booking_date=date.fromisoformat(date_value),
+            now=now, policy=policy,
+        )
+        if time_issues:
+            validation_notice = time_issues[0].message + " "
+            frame.slots["start_time"] = None
+
     changed = frame.slots != previous
     missing = next((key for key in SLOT_ORDER if frame.slots[key] is None), None)
 
@@ -108,8 +134,8 @@ def collect_details(
          if entity.slot == missing and entity.status != "resolved"),
         None,
     )
-    notice = ""
-    if problem is not None:
+    notice = validation_notice
+    if problem is not None and not validation_notice:
         if problem.status == "ambiguous" and problem.candidates:
             notice = f"That could mean {' or '.join(map(str, problem.candidates))}. "
         elif problem.status == "unsupported":

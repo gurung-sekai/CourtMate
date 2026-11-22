@@ -23,6 +23,35 @@ class TestBookingCollection(unittest.TestCase):
     def setUp(self):
         self.bot = DialogueManager(self.matcher, self.qa, clock=lambda: NOW)
 
+    def test_past_start_time_never_becomes_ready_draft(self):
+        turn = self.bot.process("Book tennis today at 9am for an hour")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+        self.assertIn("already passed", turn.response)
+
+    def test_outside_opening_hours_never_becomes_ready_draft(self):
+        turn = self.bot.process("Book tennis tomorrow at 11pm for an hour")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertIn("start between", turn.response)
+
+    def test_date_outside_booking_window_reprompts(self):
+        turn = self.bot.process("Book tennis 01/12 at 6pm for an hour")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
+        self.assertEqual(self.bot.session.pending_question.expected, "date")
+        self.assertIn("14 days", turn.response)
+
+    def test_weekday_request_fills_date(self):
+        turn = self.bot.process("Book badminton on Friday at 7pm for an hour")
+        self.assertEqual(self.bot.session.frame.slots["date"], "2026-11-20")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
+
+    def test_time_range_does_not_fill_wrong_start(self):
+        turn = self.bot.process("Book tennis tomorrow from 6 to 8pm")
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+
     def test_multiturn_collects_correct_slots(self):
         self.assertEqual(self.bot.process("Book badminton").action, "start_booking")
         self.assertEqual(self.bot.session.pending_question.expected, "date")
