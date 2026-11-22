@@ -1,4 +1,6 @@
-"""Generate CourtMate's natural-language replies."""
+
+"""Generate CourtMate's conversational responses."""
+
 
 SMALL_TALK_RESPONSES = {
     "wellbeing": "I'm doing well! How can I help you today?",
