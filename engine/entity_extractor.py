@@ -51,11 +51,21 @@ SUPPORTED_SPORTS = {"badminton", "tennis"}
 def extract_sports(text: str) -> tuple[EntityMatch, ...]:
     """Recognise supported and unsupported sports without substring matches."""
     matches = list(SPORT_PATTERN.finditer(text))
-    multiple = len(matches) > 1
+    # Negated alternatives and repeated mentions are not conflicting sports.
+    positive = [
+        match for match in matches
+        if not re.search(r"\b(?:not|no|instead of)\s*$",
+                         text[max(0, match.start() - 18):match.start()], re.I)
+    ]
+    multiple = len({match.group().casefold() for match in positive}) > 1
     entities = []
+    seen = set()
 
-    for match in matches:
+    for match in positive:
         sport = match.group().casefold()
+        if sport in seen:
+            continue
+        seen.add(sport)
         if multiple:
             status: EntityStatus = "ambiguous"
             value = None
@@ -175,8 +185,25 @@ def extract_times(text: str) -> tuple[EntityMatch, ...]:
     """Extract clock times; preserve AM/PM ambiguities instead of guessing."""
     entities = []
 
+    # Avoid treating the end of "from 6 to 8pm" as its start time.
+    range_pattern = re.compile(
+        r"\bfrom\s+\d{1,2}(?::\d{2})?\s+(?:to|until|-)\s+"
+        r"\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b", re.I
+    )
+    ranges = list(range_pattern.finditer(text))
+    for match in ranges:
+        entities.append(EntityMatch(
+            slot="start_time", text=match.group(), span=match.span(),
+            value=None, status="ambiguous",
+        ))
+
     for match in TIME_PATTERN.finditer(text):
+        if any(rng.start() <= match.start() < rng.end() for rng in ranges):
+            continue
         original = match.group()
+        end_time_context = re.search(
+            r"\b(?:until|till|ends? at)\s*$", text[:match.start()], re.I
+        ) is not None
         value: str | None = None
         candidates: tuple[str, ...] = ()
         status: EntityStatus = "resolved"
@@ -223,6 +250,9 @@ def extract_times(text: str) -> tuple[EntityMatch, ...]:
                     format_time(hour % 12 + 12, minute),
                 )
 
+        if end_time_context:
+            value, status, candidates = None, "invalid", ()
+
         entities.append(
             EntityMatch(
                 slot="start_time",
@@ -267,6 +297,11 @@ DURATION_PATTERN = re.compile(
 
 # Match compound durations first, so their two quantities cannot overlap
 # with separate duration matches.
+HALF_ADDED_DURATION_PATTERN = re.compile(
+    r"(?<!\w)(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s*(?:hours?|hrs?)\s+and\s+a\s+half\b", re.IGNORECASE,
+)
+
 COMPOUND_DURATION_PATTERN = re.compile(
     r"(?<!\w)"
     r"(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
@@ -289,7 +324,17 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     """Extract durations in minutes without double-counting text spans."""
     entities = []
 
+    for match in HALF_ADDED_DURATION_PATTERN.finditer(text):
+        hours = parse_duration_amount(match.group("hours"))
+        entities.append(EntityMatch(
+            slot="duration", text=match.group(), span=match.span(),
+            value=hours * 60 + 30, status="resolved",
+        ))
+
     for match in COMPOUND_DURATION_PATTERN.finditer(text):
+        if any(match.start() < e.span[1] and e.span[0] < match.end()
+               for e in entities):
+            continue
         hours = parse_duration_amount(match.group("hours"))
         minutes = parse_duration_amount(match.group("minutes"))
         total = 60 * hours + minutes

@@ -19,6 +19,27 @@ class TestEntityExtractor(unittest.TestCase):
     def extract(self, text):
         return extract_entities(text, now=FROZEN_NOW)
 
+    def test_no_silent_wrong_time_from_range_or_until(self):
+        for utterance in ("from 6 to 8pm", "until 8pm"):
+            with self.subTest(utterance=utterance):
+                result = self.extract(utterance)
+                self.assertNotIn("start_time", result.values)
+                self.assertTrue(any(
+                    e.slot == "start_time" and e.status != "resolved"
+                    for e in result.entities
+                ))
+
+    def test_hour_and_a_half(self):
+        result = self.extract("for an hour and a half")
+        self.assertEqual(result.values.get("duration"), 90)
+        self.assertEqual(len([e for e in result.entities if e.slot == "duration"]), 1)
+
+    def test_repeated_sport_and_negation(self):
+        for phrase in ("badminton please, badminton court",
+                       "not tennis, badminton"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self.extract(phrase).values.get("sport"), "badminton")
+
     def test_unsupported_table_tennis(self):
         result = self.extract("table tennis")
         self.assertNotIn("sport", result.values)
