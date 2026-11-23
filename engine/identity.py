@@ -72,7 +72,7 @@ def extract_name(message: str, *, awaiting_name: bool = False,
 # Ordinary replies are not names merely because a name was requested.
 # This guard applies only to bare replies, not explicit naming commands.
 NON_NAME_REPLIES = {"what", "why", "how", "who", "when", "where", "idk", "nope",
-                    "sure", "stocks", "yes", "no", "done", "nah", "maybe", "dunno"}
+                    "sure", "stocks", "yes", "no", "done", "nah", "maybe", "dunno", "nothing"}
 
 BARE_NAME_PATTERN = re.compile(
     r"[A-Za-z]+(?:[-'][A-Za-z]+)*(?:\s+[A-Za-z]+(?:[-'][A-Za-z]+)*)?[.!]?"

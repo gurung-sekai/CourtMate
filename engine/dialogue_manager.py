@@ -768,6 +768,32 @@ class DialogueManager:
                 action="intent_response",
             )
 
+        # A quantity greater than one is outside the single-court transaction
+        # model. Do not silently collapse it into a one-court reservation.
+        multiple_courts = re.search(
+            r"\b(?:0*[2-9]\d*|0*[1-9]\d+|two|three|four|five|six|seven|eight|nine|ten|multiple|several)\s+"
+            r"(?:(?:tennis|badminton)\s+)?courts\b", message, re.I,
+        )
+        if multiple_courts and (
+            self.session.frame is not None
+            or re.search(r"\b(?:book|reserve|want|need|like|rent)\b", message, re.I)
+            or re.fullmatch(r"[\w\s]+[.!]?", message) and multiple_courts.start() == 0
+        ):
+            self.session.awaiting_name = False
+            if self.session.frame is not None:
+                # Keep the draft but make the scope explicit. Never treat the
+                # multiple-court request as a confirmation or slot correction.
+                question = self.session.pending_question
+                reminder = (" Your previous single-court draft is unchanged. "
+                            + self._question_prompt(question)) if question else ""
+            else:
+                reminder = " Please request a single court to begin."
+            return DialogueTurn(
+                response="I can book one court at a time." + reminder,
+                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                action="reprompt",
+            )
+
         if self.session.pending_question is not None:
             return self._handle_pending(message)
 

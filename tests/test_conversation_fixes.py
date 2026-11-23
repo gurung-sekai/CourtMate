@@ -436,6 +436,57 @@ class TestConversationFixes(unittest.TestCase):
         self.assertIsNone(self.bot.session.frame.slots["start_time"])
         self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
 
+    def test_nothing_is_not_a_name(self):
+        self.bot.session.awaiting_name = True
+        self.assertNotEqual(self.bot.process("nothing").action, "set_name")
+        self.assertIsNone(self.bot.session.name)
+
+    def test_shared_pm_suffix_and_policy_safe_options(self):
+        for phrase in ("6 or 7pm", "at 6 or 7pm"):
+            with self.subTest(phrase=phrase):
+                self.setUp()
+                self.bot.process("book tennis tomorrow")
+                turn = self.bot.process(phrase)
+                self.assertIn("6pm", turn.response)
+                self.assertIn("7pm", turn.response)
+                self.assertNotIn("6am", turn.response)
+                self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.setUp()
+        self.bot.process("book tennis tomorrow")
+        turn = self.bot.process("6am or 7pm")
+        self.assertIn("7pm", turn.response)
+        self.assertNotIn("6am", turn.response)
+
+    def test_decimal_duration_gets_policy_reason(self):
+        self.bot.process("book tennis tomorrow at 6pm")
+        turn = self.bot.process("2.5 hours")
+        self.assertIn("1 or 2 hours", turn.response)
+        self.assertNotIn("more than one duration", turn.response)
+        self.assertIsNone(self.bot.session.frame.slots["duration"])
+
+    def test_multiple_courts_not_silently_reduced(self):
+        self.bot.process("my name is Bell")
+        for phrase in ("2 courts", "book 2 tennis courts tomorrow at 6pm for an hour",
+                       "reserve two badminton courts"):
+            with self.subTest(phrase=phrase):
+                turn = self.bot.process(phrase)
+                self.assertIn("one court at a time", turn.response)
+                self.assertIsNone(self.bot.session.frame)
+                self.assertNotEqual(self.bot.process("yes").action, "confirm_booking")
+        self.bot.process("book tennis tomorrow at 6pm for an hour")
+        frame = self.bot.session.frame
+        turn = self.bot.process("actually 2 courts")
+        self.assertIn("one court at a time", turn.response)
+        self.assertIn("previous single-court draft is unchanged", turn.response)
+        self.assertIs(self.bot.session.frame, frame)
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+
+    def test_midday_alias(self):
+        self.assertEqual(extract_entities("midday", now=NOW).values["start_time"], "12:00")
+        self.bot.process("book tennis tomorrow at midday for an hour")
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "12:00")
+        self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
+
     def test_unbuilt_intents_explain_limit_and_next_step(self):
         from engine.nlg import respond
         for intent, word in (

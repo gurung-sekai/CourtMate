@@ -46,3 +46,5 @@ The tests cover entity recognition, booking validation, dialogue recovery, confi
 - **No authentication:** a stated name is not verified and is not suitable for a real booking system.
 - Modifying and cancelling existing bookings are not implemented. Viewing is limited to records confirmed in the current conversation. CourtMate explains these limits and suggests supported actions.
 - Sports, times, durations and the advance booking window follow the prototype's fictional booking policy; this is **not a live university booking service**.
+
+- One court per booking transaction. The regex extractor and small intent-training corpus have limited language coverage; unfamiliar phrasings may require clarification. Independent evaluation will determine which language improvements to prioritise.

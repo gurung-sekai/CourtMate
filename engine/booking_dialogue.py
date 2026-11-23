@@ -280,12 +280,25 @@ def collect_details(
             ):
                 notice = "Bookings must start on the hour (for example, 6pm). "
             else:
+                candidates = problem.candidates
+                if missing == "start_time":
+                    day = (date.fromisoformat(frame.slots["date"]) if isinstance(frame.slots["date"], str)
+                           else to_uk_time(now).date() + timedelta(days=1))
+                    candidates = tuple(c for c in candidates if isinstance(c, str)
+                                       and not validate_start_time(c, booking_date=day, now=now, policy=BOOKING_POLICY)
+                                       and not (isinstance(frame.slots["duration"], int) and validate_duration(
+                                           frame.slots["duration"], start_time=c, policy=BOOKING_POLICY)))
                 options = [
                     readable_time(c) if missing == "start_time" and isinstance(c, str)
                     else readable_date(c) if missing == "date" and isinstance(c, str)
-                    else str(c) for c in problem.candidates
+                    else str(c) for c in candidates
                 ]
-                notice = f"That could mean {' or '.join(options)}. "
+                if not options:
+                    notice = "None of those times fits the booking rules. "
+                elif missing == "start_time" and len(options) == 1:
+                    notice = f"Only {options[0]} fits the booking rules. "
+                else:
+                    notice = f"That could mean {' or '.join(options)}. "
         elif problem.status == "ambiguous" and missing == "duration":
             notice = "That could mean more than one duration. "
         elif problem.status == "unsupported":
