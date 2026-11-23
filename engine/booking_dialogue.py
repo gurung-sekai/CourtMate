@@ -254,7 +254,7 @@ def collect_details(
         notice += "You can type 'start over' to abandon the draft. "
 
     # Repeat collected facts as implicit confirmation, and show progress.
-    if changed and not rejected_past and not validation_notice:
+    if changed and not rejected_past and not validation_notice and problem is None:
         known = understood_details(frame.slots)
         if known:
             notice += f"Got it: {known}. "
