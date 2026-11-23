@@ -212,6 +212,132 @@ class TestConversationFixes(unittest.TestCase):
         self.assertIn("8am–10pm", issues[0].message)
         self.assertNotIn("08:00", issues[0].message)
 
+    def test_implicit_self_description_never_overwrites_name(self):
+        self.bot.process("my name is Bell")
+        self.bot.process("book tennis tomorrow at 6pm for an hour")
+        for message in ("I'm done", "I'm new", "I'm lost", "I'm finished", "I'm in", "hi, I'm Laura"):
+            with self.subTest(message=message):
+                self.bot.process(message)
+                self.assertEqual(self.bot.session.name, "Bell")
+        self.assertEqual(self.bot.process("yes").action, "confirm_booking")
+        self.assertEqual(len(self.bot.booking_service.list_bookings("Bell")), 1)
+        self.assertEqual(self.bot.booking_service.list_bookings("Done"), ())
+
+    def test_explicit_name_corrections_and_contextual_intro(self):
+        self.assertNotEqual(self.bot.process("I'm Laura").action, "set_name")
+        self.bot.process("hello")
+        self.assertEqual(self.bot.process("I'm Laura").action, "set_name")
+        for message in ("actually my name is Sam", "no, call me Sam",
+                        "sorry, call me Sam", "oh, my name is Sam"):
+            self.assertEqual(self.bot.process(message).action, "set_name")
+            self.assertEqual(self.bot.session.name, "Sam")
+
+    def test_name_required_at_confirmation_accepts_introduction(self):
+        self.bot.process("book tennis tomorrow at 6pm for an hour")
+        self.assertEqual(self.bot.process("yes").action, "name_required")
+        self.assertEqual(self.bot.process("I'm Laura").action, "set_name")
+        self.assertEqual(self.bot.booking_service.list_bookings("Laura"), ())
+        self.assertEqual(self.bot.process("yes").action, "confirm_booking")
+
+    def test_relative_date_idioms_use_full_span(self):
+        for message, expected in (
+            ("the day after tomorrow", "2026-11-18"),
+            ("day after tomorrow", "2026-11-18"),
+            ("a week tomorrow", "2026-11-24"),
+            ("a week today", "2026-11-23"),
+            ("Friday week", "2026-11-27"),
+        ):
+            with self.subTest(message=message):
+                dates = [e for e in extract_entities(message, now=NOW).entities if e.slot == "date"]
+                self.assertEqual(len(dates), 1)
+                self.assertEqual(dates[0].text, message)
+                self.assertEqual(dates[0].value, expected)
+                self.assertEqual(dates[0].status, "resolved")
+
+    def test_ambiguous_dates_display_readable_values(self):
+        turn = self.bot.process("book tennis Friday or 13 December at 6pm")
+        self.assertIn("Fri 20 Nov 2026", turn.response)
+        self.assertIn("Sun 13 Dec 2026", turn.response)
+        self.assertNotIn("2026-11-20", turn.response)
+        self.assertIsNone(self.bot.session.frame.slots["date"])
+
+    def test_knowledge_question_during_confirmation_preserves_draft(self):
+        self.bot.process("my name is Bell")
+        self.bot.process("book tennis tomorrow at 6pm for an hour")
+        frame = self.bot.session.frame
+        before = dict(frame.slots)
+        turn = self.bot.process("What are stocks and bonds?")
+        self.assertEqual(turn.action, "qa_answer")
+        self.assertIn("Reply 'yes'", turn.response)
+        self.assertIs(self.bot.session.frame, frame)
+        self.assertEqual(frame.slots, before)
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+
+    def test_additional_24_hour_formats(self):
+        for message in ("18.00", "1800"):
+            with self.subTest(message=message):
+                self.setUp()
+                self.bot.process("book tennis tomorrow for an hour")
+                self.bot.process(message)
+                self.assertEqual(self.bot.session.frame.slots["start_time"], "18:00")
+        self.assertEqual(extract_entities("at 1800", now=NOW).values["start_time"], "18:00")
+
+    def test_numeric_half_hour_rejected_with_reason(self):
+        self.bot.process("book tennis tomorrow")
+        turn = self.bot.process("half 6")
+        self.assertIn("on the hour", turn.response)
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+
+    def test_unsupported_sport_and_typo_clarified(self):
+        turn = self.bot.process("book squash")
+        self.assertIn("only have badminton and tennis", turn.response)
+        self.bot.process("discard draft")
+        turn = self.bot.process("book badmington")
+        self.assertIn("Did you mean badminton", turn.response)
+        self.assertIsNone(self.bot.session.frame.slots["sport"])
+
+    def test_read_only_availability_then_confirmation(self):
+        self.bot.process("my name is Bell")
+        turn = self.bot.process("is a tennis court free tomorrow at 7pm?")
+        self.assertEqual(turn.interpretation.intent, "AVAILABILITY")
+        self.assertIn("Available for 1 hour", turn.response)
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+        self.assertEqual(self.bot.session.pending_question.expected, "duration")
+        turn = self.bot.process("1 hour")
+        self.assertIn("a court is available", turn.response)
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+        self.assertEqual(self.bot.process("yes").action, "confirm_booking")
+
+    def test_unavailable_check_does_not_create_or_confirm(self):
+        from engine.session import BookingFrame
+        frame = BookingFrame(slots={"sport": "tennis", "date": "2026-11-17",
+                                   "start_time": "19:00", "duration": 60})
+        for owner in ("Alex", "Chris"):
+            self.assertTrue(self.bot.booking_service.create_booking(owner, frame).success)
+        self.bot.process("my name is Bell")
+        turn = self.bot.process("is tennis available tomorrow at 7pm for 1 hour?")
+        self.assertIn("not available", turn.response)
+        self.assertIn("Other available times", turn.response)
+        self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+        self.assertNotEqual(self.bot.process("yes").action, "confirm_booking")
+
+    def test_view_is_session_only_and_read_only(self):
+        self.bot.process("my name is Bell")
+        self.bot.process("book tennis tomorrow at 6pm for an hour")
+        self.bot.process("yes")
+        turn = self.bot.process("view my bookings")
+        self.assertEqual(turn.interpretation.intent, "VIEW_BOOKINGS")
+        self.assertIn("CM0001", turn.response)
+        self.assertIn("6pm", turn.response)
+        second = DialogueManager(self.matcher, self.qa, clock=lambda: NOW,
+                                 booking_service=self.bot.booking_service)
+        second.process("my name is Bell")
+        self.assertNotIn("CM0001", second.process("view my bookings").response)
+        self.bot.process("call me Sam")
+        self.assertIn("CM0001", self.bot.process("view my bookings").response)
+        self.assertEqual(len(self.bot.booking_service.list_bookings("Bell")), 1)
+
     def test_unbuilt_intents_explain_limit_and_next_step(self):
         from engine.nlg import respond
         for intent, word in (

@@ -113,6 +113,20 @@ class TestConversationLogger(unittest.TestCase):
 
         self.assertEqual(len(self.read_records()), 2)
 
+    def test_session_and_participant_ids(self):
+        logger = ConversationLogger(self.log_path, participant_id="AB1234")
+        logger.log(self.turn, SessionState())
+        logger.log(self.turn, SessionState())
+        second = ConversationLogger(self.log_path, participant_id="CD5678")
+        second.log(self.turn, SessionState())
+        first, repeat, other = self.read_records()
+        self.assertEqual(first["session_id"], repeat["session_id"])
+        self.assertNotEqual(first["session_id"], other["session_id"])
+        self.assertEqual(first["participant_id"], "AB1234")
+        self.assertEqual(other["participant_id"], "CD5678")
+        with self.assertRaises(ValueError):
+            ConversationLogger(self.log_path, participant_id="name@example.com")
+
     def test_cli_logging(self):
         """Verify real chatbot turns can be logged."""
 

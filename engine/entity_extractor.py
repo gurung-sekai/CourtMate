@@ -97,7 +97,8 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
     return tuple(entities)
 
 
-# UK day/month[/year], and the simple relative dates used in this stage.
+# UK dates: "21/11", "21 November", "November 21", "the 21st",
+# relative dates ("next Friday", "last week", "3 days ago") and complete idioms.
 DATE_PATTERN = re.compile(
     # Longest idioms first: otherwise "day after tomorrow" becomes tomorrow.
     r"\b(?P<after_tomorrow>(?:the\s+)?day\s+after\s+tomorrow)\b"

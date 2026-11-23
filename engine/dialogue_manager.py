@@ -668,6 +668,13 @@ class DialogueManager:
                 action="clarify_task_switch",
             )
 
+        if self._is_availability_request(message) and self.session.frame is not None:
+            return DialogueTurn(
+                response="Finish or discard this draft before checking another slot. " + self._question_prompt(question),
+                interpretation=Interpretation(text=message, kind="intent", intent="AVAILABILITY"),
+                action="intent_response",
+            )
+
         if question.kind == "slot":
             return self._handle_booking_slot(message, question)
         if question.kind == "confirm":
@@ -821,6 +828,12 @@ class DialogueManager:
 
         if self._is_availability_request(message):
             return self._start_booking(message, task="AVAILABILITY")
+        if command == "badmington":
+            return DialogueTurn(
+                response="Did you mean badminton? Say 'book badminton' to begin.",
+                interpretation=Interpretation(text=message, kind="unknown"),
+                action="fallback",
+            )
 
         # Explicit booking requests have priority over similarity-based intent
         # ambiguity. Do not mistake a complete court request for a new choice.
