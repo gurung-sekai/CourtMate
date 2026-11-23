@@ -51,6 +51,13 @@ print(result.status, result.message)
 The service accepts only valid booking slots at the time of the call. It uses a simple Python list and deterministic first-free allocation. The CLI now calls the service only after an explicit confirmation; this code snippet demonstrates the service directly.
 
 
+## Independent evaluation preparation
+
+A draft participant questionnaire, frozen routing-label guide and reproducible
+participant-level development/test split tools are in evaluation/.
+Do not distribute the form until the module's consent and ethics requirements
+are confirmed. No participant data is stored in this repository.
+
 ## Requirements
 
 - Python 3.12 or newer (Windows, macOS, or Linux).

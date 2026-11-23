@@ -24,3 +24,6 @@ __pycache__/
 
 # Local conversation logs
 logs/
+# Private participant responses and evaluation exports
+evaluation/private/
+evaluation/exports/
