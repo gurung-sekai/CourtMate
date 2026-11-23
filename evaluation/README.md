@@ -43,7 +43,7 @@ Collect 10-15 volunteers if feasible. The form has thirteen intent scenarios (in
     python evaluation/split_participants.py --input evaluation/private/utterances_unlabelled.csv --output-dir evaluation/private/splits --seed 3074
 
 6. Annotate development utterances using routing_labels.md. Label the held-out test set separately after freezing the model, without using those examples for tuning.
-7. Evaluate full routing on 12 categories. Compare classifiers only on the ten intent classes; report QA and out-of-scope routing separately as well.
+7. Record the freeze commit and evaluate full routing on 12 categories. On the same ten-intent subset compare raw matcher and full dialogue routing; record ambiguous/unknown outcomes. Evaluate relative dates across seven weekday reference clocks. Follow collection_protocol.md for the dev baseline, error analysis, principled change, dev re-measurement and one held-out test.
 8. Document the participant counts, number of excluded/ambiguous utterances, consent basis, split seed, limitations and results.
 
 No synthetic examples in this repository should be reported as participant findings. Passing unit tests verifies the scripts, not chatbot accuracy.

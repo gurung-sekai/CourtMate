@@ -69,6 +69,11 @@ def extract_name(message: str, *, awaiting_name: bool = False,
     return candidate.title()
 
 
+# Ordinary replies are not names merely because a name was requested.
+# This guard applies only to bare replies, not explicit naming commands.
+NON_NAME_REPLIES = {"what", "why", "how", "who", "when", "where", "idk", "nope",
+                    "sure", "stocks", "yes", "no", "done", "nah", "maybe", "dunno"}
+
 BARE_NAME_PATTERN = re.compile(
     r"[A-Za-z]+(?:[-'][A-Za-z]+)*(?:\s+[A-Za-z]+(?:[-'][A-Za-z]+)*)?[.!]?"
 )
@@ -77,7 +82,7 @@ BARE_NAME_PATTERN = re.compile(
 def bare_name(message: str) -> str | None:
     """Recognise a short name-shaped reply; the manager must check context/intent."""
     clean = message.strip().rstrip(".!")
-    if not BARE_NAME_PATTERN.fullmatch(clean):
+    if not BARE_NAME_PATTERN.fullmatch(clean) or clean.casefold() in NON_NAME_REPLIES:
         return None
     if any(word.casefold() in INVALID_NAME_WORDS | INVALID_INTRO_NAME_WORDS
            for word in clean.split()):

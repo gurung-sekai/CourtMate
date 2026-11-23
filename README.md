@@ -2,7 +2,7 @@
 
 CourtMate is a Python command-line conversational prototype for **fictional university badminton and tennis court bookings**, built for COMP3074 Human–AI Interaction practice.
 
-It uses custom TF-IDF intent matching, dataset-based question answering, name memory, rule-based booking entity extraction, and a multi-turn booking dialogue. It validates dates, times and durations, asks for clarification instead of guessing, provides alternatives when courts are occupied, and only creates an in-memory reservation after explicit confirmation. It can also check availability without reserving a court and display bookings confirmed in the current conversation. After a confirmed booking, "same again" or "book another one" recalls the previous sport and duration, but still asks for a new date, time and confirmation.
+It uses custom TF-IDF intent matching, dataset-based question answering, name memory, rule-based booking entity extraction, and a multi-turn booking dialogue. For relative weekday phrases, "next Friday" means Friday of the following Monday–Sunday calendar week; a bare "Friday" means the nearest occurrence. It validates dates, times and durations, asks for clarification instead of guessing, provides alternatives when courts are occupied, and only creates an in-memory reservation after explicit confirmation. It can also check availability without reserving a court and display bookings confirmed in the current conversation. After a confirmed booking, "same again" or "book another one" recalls the previous sport and duration, but still asks for a new date, time and confirmation.
 
 ## Requirements
 

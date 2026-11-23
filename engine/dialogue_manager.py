@@ -323,6 +323,24 @@ class DialogueManager:
                 selected_time = frame.offered_alternatives[index]
                 update = self._availability_update(collect_details(self.session, f"change to {selected_time}", now=self.clock()))
                 return DialogueTurn(f"Option {index + 1} is {readable_time(selected_time)}. " + update.response, Interpretation(text=message, kind="intent", intent="AVAILABILITY"), "select_alternative")
+        if frame and frame.task == "AVAILABILITY" and question.expected == "duration":
+            if question.on_resolve in {"accept_duration_60", "accept_duration_120"}:
+                if command in AFFIRMATIONS and not message.endswith("?"):
+                    length = int(question.on_resolve.rsplit("_", 1)[-1])
+                    update = self._availability_update(collect_details(
+                        self.session, f"{length} minutes", now=self.clock(),
+                    ))
+                    # Duration acceptance prepares a draft, not a reservation.
+                    return DialogueTurn(update.response, Interpretation(text=message, kind="intent", intent="AVAILABILITY"), update.action)
+                if command in {"no", "nope"}:
+                    frame.slots["start_time"] = None
+                    frame.offered_alternatives = ()
+                    self.session.pending_question = PendingQuestion("slot", "start_time", "fill_slot")
+                    return DialogueTurn(
+                        "No booking has been made. Which other time would you like to check?",
+                        Interpretation(text=message, kind="intent", intent="AVAILABILITY"),
+                        "reprompt",
+                    )
         if frame and frame.task == "AVAILABILITY" and question.expected == "duration" and command in AFFIRMATIONS:
             return DialogueTurn("Please choose a duration first; yes alone does not specify one. " + self._availability_update(BookingUpdate("", "reprompt")).response, Interpretation(text=message, kind="intent", intent="AVAILABILITY"), "reprompt")
 
