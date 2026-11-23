@@ -228,6 +228,33 @@ class TestBookingCollection(unittest.TestCase):
         self.assertEqual(self.bot.process("no").action, "abandon_booking")
         self.assertIsNone(self.bot.session.frame)
 
+    def test_cancel_request_during_draft_requires_clarification(self):
+        # Start an unfinished booking.
+        self.bot.process("Book badminton")
+
+        original_draft = self.bot.session.frame
+
+        # The user asks to switch tasks.
+        turn = self.bot.process(
+            "actually I want to cancel my booking"
+        )
+
+        # CourtMate must recognise the task switch.
+        self.assertEqual(
+            turn.action,
+            "clarify_task_switch"
+        )
+
+        # It must not silently discard the current draft.
+        self.assertIs(
+            self.bot.session.frame,
+            original_draft
+        )
+
+        # The response must distinguish the two possible intentions.
+        self.assertIn("cancel", turn.response.lower())
+        self.assertIn("draft", turn.response.lower())
+
 
 if __name__ == "__main__":
     unittest.main()
