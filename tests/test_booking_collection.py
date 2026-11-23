@@ -255,6 +255,53 @@ class TestBookingCollection(unittest.TestCase):
         self.assertIn("cancel", turn.response.lower())
         self.assertIn("draft", turn.response.lower())
 
+    def test_abandon_draft_after_clarification(self):
+        self.bot.process("Book badminton")
+
+        self.bot.process(
+            "actually I want to cancel my booking"
+        )
+
+        turn = self.bot.process("abandon my draft")
+
+        self.assertEqual(turn.action, "abandon_booking")
+        self.assertIsNone(self.bot.session.frame)
+        self.assertIsNone(self.bot.session.pending_question)
+        self.assertEqual(
+            self.bot.session.phase,
+            DialoguePhase.IDLE
+        )
+
+
+    def test_existing_booking_cancellation_preserves_draft(self):
+        self.bot.process("Book badminton")
+
+        original_draft = self.bot.session.frame
+
+        self.bot.process(
+            "actually I want to cancel my booking"
+        )
+
+        turn = self.bot.process(
+            "cancel an existing booking"
+        )
+
+        self.assertIs(
+            self.bot.session.frame,
+            original_draft
+        )
+
+        self.assertNotEqual(
+            turn.action,
+            "clarify_task_switch"
+        )
+
+        self.assertIn(
+            "not available",
+            turn.response.lower()
+        )
+
+
 
 if __name__ == "__main__":
     unittest.main()

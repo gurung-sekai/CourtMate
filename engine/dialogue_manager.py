@@ -41,12 +41,19 @@ CHOICE_LABELS = {
     "GREETING": "say hello",
     "HELP": "see available commands",
     "GET_NAME": "check the name I remember",
+    "ABANDON_DRAFT": "abandon the current draft",
 }
 
 CHOICE_ALIASES = {
     "BOOK": {"book", "book a court", "make a new booking"},
     "MODIFY_BOOKING": {"modify", "change", "change booking", "change an existing booking"},
     "CANCEL_BOOKING": {"cancel booking", "cancel an existing booking"},
+    "ABANDON_DRAFT": {
+        "abandon my draft",
+        "abandon draft",
+        "discard my draft",
+        "discard draft",
+    },
 }
 
 ORDINALS = {"first": 0, "second": 1, "third": 2}
@@ -139,6 +146,7 @@ class DialogueManager:
         """Open a draft and begin collecting missing booking details."""
         self.session.frame = BookingFrame()
         self.session.pending_question = None
+        self.session.suspended_question = None
         update = collect_details(self.session, message, now=self.clock(), initial=True)
         return DialogueTurn(
             response=update.response,
@@ -232,6 +240,54 @@ class DialogueManager:
         question = self.session.pending_question
         assert question is not None
 
+        if question.on_resolve == "resolve_task_switch":
+            selected = self._chosen_intent(message, question)
+
+            if selected == "ABANDON_DRAFT":
+                self.session.frame = None
+                self.session.pending_question = None
+                self.session.suspended_question = None
+                self.session.phase = DialoguePhase.IDLE
+
+                return DialogueTurn(
+                    response="Draft discarded. No court was booked.",
+                    interpretation=Interpretation(
+                        text=message,
+                        kind="intent",
+                        intent="BOOK",
+                    ),
+                    action="abandon_booking",
+                )
+
+            if selected == "CANCEL_BOOKING":
+                previous = self.session.suspended_question
+                self.session.pending_question = previous
+                self.session.suspended_question = None
+
+                response = (
+                    "Cancelling an existing booking is not available yet. "
+                    "Your current draft is unchanged."
+                )
+
+                if previous is not None:
+                    response += "\n" + (
+                        self._choice_prompt(previous)
+                        if previous.kind == "choice"
+                        else pending_prompt(previous)
+                    )
+
+                return DialogueTurn(
+                    response=response,
+                    interpretation=Interpretation(
+                        text=message,
+                        kind="intent",
+                        intent="CANCEL_BOOKING",
+                    ),
+                    action="existing_cancellation_unavailable",
+                )
+
+            return self._reprompt(message, question)
+
         # A request to cancel a booking while drafting one may refer to
         # abandoning this draft or cancelling an existing reservation.
         # Neither action is performed until the user clarifies.
@@ -243,6 +299,12 @@ class DialogueManager:
                 re.IGNORECASE,
             )
         ):
+            self.session.suspended_question = question
+            self.session.pending_question = PendingQuestion(
+                kind="choice",
+                expected=("ABANDON_DRAFT", "CANCEL_BOOKING"),
+                on_resolve="resolve_task_switch",
+            )
             return DialogueTurn(
                 response=(
                     "Do you want to abandon your current draft, "
@@ -336,6 +398,7 @@ class DialogueManager:
         if command in EXIT_PHRASES:
             name = self.session.name
             self.session.pending_question = None
+            self.session.suspended_question = None
             self.session.frame = None
             self.session.phase = DialoguePhase.IDLE
             return DialogueTurn(
@@ -348,6 +411,7 @@ class DialogueManager:
         if command in RESET_PHRASES:
             had_booking = self.session.frame is not None
             self.session.pending_question = None
+            self.session.suspended_question = None
             self.session.frame = None
             self.session.phase = DialoguePhase.IDLE
             return DialogueTurn(

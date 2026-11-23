@@ -64,3 +64,4 @@ class SessionState:
     phase: DialoguePhase = DialoguePhase.IDLE
     frame: BookingFrame | None = None
     pending_question: PendingQuestion | None = None
+    suspended_question: PendingQuestion | None = None
