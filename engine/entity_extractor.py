@@ -253,9 +253,7 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
 
 
 # Example: 'tomorrow evening' supplies a period, not a clock time.
-VAGUE_# Examples: 'half six', 'noon', '18:00', '6.30pm', 'at 7'.
-# Named groups preserve which format supplied the hour and minute.
-TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re.IGNORECASE)
+VAGUE_TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re.IGNORECASE)
 
 # Periods constrain a supplied clock hour; they never supply one themselves.
 PERIOD_HOURS = {
@@ -285,6 +283,8 @@ HOUR_WORDS = {
     )
 }
 
+# Examples: 'half six', 'noon', '18:00', '6.30pm', 'at 7'.
+# Named groups preserve which format supplied the hour and minute.
 TIME_PATTERN = re.compile(
     r"\b(?P<half>half\s+(?:past\s+)?"
     r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2}))\b"
