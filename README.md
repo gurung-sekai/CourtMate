@@ -2,7 +2,7 @@
 
 CourtMate is a Python command-line prototype for a **fictional university sports court booking assistant**, developed as practice for COMP3074 Human–AI Interaction at the University of Nottingham.
 
-## Current status (Phase 4.4B: validated in-memory booking service)
+## Current status (Phase 4.4C: explicit booking confirmation)
 
 Implemented:
 - A custom unigram/bigram TF-IDF vectoriser, cosine similarity search, and similarity-based intent recognition.
@@ -22,9 +22,12 @@ Implemented:
 - Complete server-side booking-frame validation using the existing sport, date, time and duration rules.
 - A **standalone in-memory booking service** that assigns B1/B2 or T1/T2, rechecks validity and availability, prevents overlapping courts and owner bookings, and returns actionable error messages.
 - Deterministic booking references and immutable record snapshots (data lasts for one service instance only).
+- Explicit confirmation: a draft is only committed by the exact answer `yes`, after the user has supplied a name.
+- Conditional confirmations such as `yes but 8pm` revise the draft, never create a booking; `no` discards it.
+- Court availability and policy are checked again when confirming, with context-preserving recovery prompts.
 - Unit tests and scenario-based regression tests.
 
-**Not implemented yet:** Although the in-memory service can create records when called directly by Python, the CLI is **still draft-only**; typing `yes` does not create a booking. Dialogue integration/explicit confirmation (Phase 4.4C), interactive alternatives, database persistence, view/modify/cancel dialogues and usability evaluation remain future work. Owner names are not authenticated; this is not a real-world secure booking system.
+**Current limitation:** The CLI can create an **in-memory reservation** after an explicit `yes` and a session name, but the reservation disappears when CourtMate closes. Database persistence, interactive alternative-time suggestions, view/modify/cancel transactions and usability evaluation are not implemented yet. Names are not authenticated; this educational prototype is not a secure real-world booking service.
 
 ### In-memory service (developer/testing interface)
 
@@ -43,7 +46,7 @@ result = service.create_booking("Alex", frame)
 print(result.status, result.message)
 ```
 
-The service accepts only valid booking slots at the time of the call. It uses a simple Python list and deterministic first-free allocation. It is intentionally not connected to the chatbot until explicit confirmation handling is implemented.
+The service accepts only valid booking slots at the time of the call. It uses a simple Python list and deterministic first-free allocation. The CLI now calls the service only after an explicit confirmation; this code snippet demonstrates the service directly.
 
 
 ## Requirements
@@ -79,7 +82,7 @@ Logging records raw input and response text in `logs/conversation.jsonl` (exclud
 python -m unittest discover -s tests -v
 ```
 
-The scenario suite deliberately marks booking confirmation as **skipped**. A successful test command does not mean real transactions are implemented.
+The scenario suite tests explicit confirmation and successful in-memory booking. Passing tests do not imply persistent storage, authentication or complete user evaluation.
 
 Run the extractor tests alone:
 

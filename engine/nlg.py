@@ -42,8 +42,9 @@ def respond(
     if intent == "HELP":
         return (
             "I can answer general knowledge questions using my QA dataset, "
-            "remember your name, and recognise sports booking requests. "
-            "Booking transactions are not available yet. "
+            "remember your name, and help you book a badminton or tennis court. "
+            "Say 'book a court' to begin; I will ask for the date, time and duration. "
+            "Please give your name before confirming. "
             "You can also say 'hello' or ask 'what is my name?'."
         )
 

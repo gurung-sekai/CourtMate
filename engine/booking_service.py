@@ -2,7 +2,7 @@
 
 Uses ordinary Python lists and conditionals. Booking records last only as
 long as this BookingService instance exists; this is not persistent storage.
-The dialogue manager does NOT call create_booking until Phase 4.4C.
+The dialogue manager calls create_booking only after an explicit confirmation.
 """
 
 from collections.abc import Callable

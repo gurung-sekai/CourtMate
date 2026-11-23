@@ -186,10 +186,9 @@ class TestBookingService(unittest.TestCase):
                 draft(), policy=BOOKING_POLICY, now=datetime(2026, 11, 16),
             )
 
-    def test_no_chatbot_confirmation_integration_yet(self):
-        # The service has an explicit create method, but the dialogue manager
-        # must not call it until Phase 4.4C.
-        from pathlib import Path
+    def test_chatbot_confirmation_uses_injected_service(self):
+        # A shared service lets tests observe a real reservation written
+        # through the dialogue manager, rather than through a direct call.
         from engine.dialogue_manager import DialogueManager
         from engine.matcher_factory import build_matcher
         from engine.qa_retriever import QARetriever
@@ -197,11 +196,14 @@ class TestBookingService(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         qa = QARetriever(root / "data" / "COMP3074-CW1-Dataset.csv")
         matcher = build_matcher(root, qa)
-        bot = DialogueManager(matcher, qa, clock=lambda: NOW)
+        bot = DialogueManager(
+            matcher, qa, clock=lambda: NOW, booking_service=self.service
+        )
+        bot.process("my name is Alex")
         bot.process("Book badminton tomorrow at 6pm for an hour")
         answer = bot.process("yes")
-        self.assertEqual(answer.action, "confirmation_unavailable")
-        self.assertEqual(self.service.list_bookings("Alex"), ())
+        self.assertEqual(answer.action, "confirm_booking")
+        self.assertEqual(len(self.service.list_bookings("Alex")), 1)
 
 
 if __name__ == "__main__":

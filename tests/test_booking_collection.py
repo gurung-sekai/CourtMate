@@ -129,13 +129,27 @@ class TestBookingCollection(unittest.TestCase):
         self.assertEqual(self.bot.session.phase, DialoguePhase.IDLE)
         self.assertEqual(self.bot.session.name, "James")
 
-    def test_yes_does_not_commit_booking(self):
+    def test_yes_requires_name_before_confirming_booking(self):
         self.bot.process("Book badminton tomorrow at 6pm for an hour")
         turn = self.bot.process("yes")
-        self.assertEqual(turn.action, "confirmation_unavailable")
-        self.assertIn("No court was booked", turn.response)
+        self.assertEqual(turn.action, "name_required")
+        self.assertEqual(self.bot.booking_service.list_bookings("Alex"), ())
+        self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
+        self.assertIsNotNone(self.bot.session.frame)
+        self.assertIn("my name is Alex", turn.response)
+
+    def test_yes_after_name_commits_only_once(self):
+        self.bot.process("my name is Alex")
+        self.bot.process("Book badminton tomorrow at 6pm for an hour")
+        turn = self.bot.process("yes")
+        self.assertEqual(turn.action, "confirm_booking")
+        self.assertIn("CM0001", turn.response)
         self.assertIsNone(self.bot.session.frame)
+        self.assertIsNone(self.bot.session.pending_question)
+        self.assertEqual(self.bot.session.phase, DialoguePhase.IDLE)
+        self.assertEqual(len(self.bot.booking_service.list_bookings("Alex")), 1)
         self.assertNotEqual(self.bot.process("yes").action, "confirm_booking")
+        self.assertEqual(len(self.bot.booking_service.list_bookings("Alex")), 1)
 
     def test_yes_but_new_time_is_a_correction(self):
         self.bot.process("Book badminton tomorrow at 6pm for an hour")

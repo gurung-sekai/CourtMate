@@ -132,11 +132,12 @@ FUTURE_SCENARIOS = {
     "confirmation": {
         "name": "Confirm a complete booking",
         "steps": [
+            {"input": "My name is Alex", "action": "set_name"},
             {"input": "Book badminton", "action": "start_booking"},
             {"input": "Tomorrow", "action": "fill_slot"},
             {"input": "6pm", "action": "fill_slot"},
-            {"input": "One hour", "action": "fill_slot"},
-            {"input": "Yes", "action": "confirm_booking"}
+            {"input": "One hour", "action": "await_confirmation"},
+            {"input": "Yes", "action": "confirm_booking", "phase": DialoguePhase.IDLE}
         ]
     },
     "abandonment": {
@@ -249,12 +250,11 @@ class TestDialogueScenarios(unittest.TestCase):
             use_subtests=False
         )
 
-    # Future functionality, not yet implemented.
+    # End-to-end dialogue scenarios; the confirmation scenario is now live.
 
     def test_future_slot_answers(self):
         self.run_scenario(FUTURE_SCENARIOS["slot_answers"])
 
-    @unittest.skip("Requires Phase 4 booking confirmation")
     def test_future_confirmation(self):
         self.run_scenario(FUTURE_SCENARIOS["confirmation"])
 

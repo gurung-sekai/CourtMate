@@ -8,6 +8,7 @@ from datetime import timezone
 from engine.uk_clock import to_uk_time
 
 from engine.booking_dialogue import collect_details, pending_prompt
+from engine.booking_service import BookingService
 from engine.entity_extractor import extract_entities
 from engine.identity import extract_name
 from engine.intent_matcher import IntentMatcher
@@ -92,10 +93,17 @@ class DialogueManager:
         qa_retriever: QARetriever,
         *,
         clock: Callable[[], datetime] | None = None,
+        booking_service: BookingService | None = None,
     ) -> None:
         self.matcher = matcher
         self.qa_retriever = qa_retriever
         self.clock = clock or (lambda: to_uk_time(datetime.now(timezone.utc)))
+        # One service is shared across this conversation's booking turns.
+        # Tests can provide a shared service to simulate an occupied court.
+        self.booking_service = (
+            booking_service if booking_service is not None
+            else BookingService(clock=self.clock)
+        )
         self.session = SessionState()
 
     def _choice_prompt(self, question: PendingQuestion) -> str:
@@ -208,26 +216,93 @@ class DialogueManager:
         )
 
     def _handle_booking_draft(self, message: str, question: PendingQuestion) -> DialogueTurn:
-        """A draft can be corrected or discarded, but not committed yet."""
+        """Confirm a validated draft only on an unambiguous user 'yes'."""
         command = message.casefold().strip(" .!?")
+
         if command == "no":
+            # An explicit refusal discards only the unfinished draft.
             self.session.frame = None
             self.session.phase = DialoguePhase.IDLE
             self.session.pending_question = None
+            self.session.suspended_question = None
             return DialogueTurn(
                 response="Draft discarded. No court was booked.",
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                 action="abandon_booking",
             )
+
         if command == "yes":
-            self.session.frame = None
-            self.session.phase = DialoguePhase.IDLE
-            self.session.pending_question = None
+            frame = self.session.frame
+            assert frame is not None
+
+            # This prototype has no login; a session name is the minimum
+            # identity required for owner conflict checks. Never infer it.
+            if not self.session.name:
+                return DialogueTurn(
+                    response=(
+                        "Before I can book a court, please tell me your name, "
+                        "for example 'my name is Alex'. "
+                        "Then reply 'yes' again to confirm your draft."
+                    ),
+                    interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                    action="name_required",
+                )
+
+            # All constraints and availability are rechecked at the moment
+            # of confirmation. This is the ONLY dialogue path that creates a booking.
+            result = self.booking_service.create_booking(self.session.name, frame)
+            if result.success:
+                self.session.frame = None
+                self.session.phase = DialoguePhase.IDLE
+                self.session.pending_question = None
+                self.session.suspended_question = None
+                return DialogueTurn(
+                    response=result.message + " To book another court, say 'book a court'.",
+                    interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                    action="confirm_booking",
+                )
+
+            if result.status == "invalid":
+                # A draft can expire between collection and confirmation.
+                # Clear the invalid value and ask for a replacement.
+                bad_field = result.issues[0].field
+                if bad_field in frame.slots:
+                    frame.slots[bad_field] = None
+                update = collect_details(self.session, "", now=self.clock())
+                return DialogueTurn(
+                    response=result.message + " " + update.response,
+                    interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                    action="booking_invalid",
+                )
+
+            # Occupied courts or owner conflicts must leave the draft intact.
+            # The user can correct its time before attempting confirmation again.
             return DialogueTurn(
-                response="I can't confirm a reservation yet. No court was booked.",
+                response=(
+                    result.message
+                    + " Your draft is unchanged; propose another time, "
+                    "or type 'start over' to discard it."
+                ),
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
-                action="confirmation_unavailable",
+                action="booking_unavailable",
             )
+
+        # Allow the user to supply their name without accidentally treating
+        # that utterance as a booking confirmation.
+        provided_name = extract_name(message)
+        if provided_name:
+            self.session.name = provided_name
+            return DialogueTurn(
+                response=(
+                    f"Thanks, {provided_name}. Your draft is unchanged. "
+                    + pending_prompt(question)
+                ),
+                interpretation=Interpretation(text=message, kind="name", name=provided_name),
+                action="set_name",
+            )
+
+        # Any message with booking details (including "yes but 8pm") is a
+        # correction, not consent. Slot collection validates it again.
         extraction = extract_entities(message, now=self.clock())
         if extraction.entities:
             update = collect_details(self.session, message, now=self.clock())
@@ -242,6 +317,7 @@ class DialogueManager:
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                 action="reprompt" if needs_clarification else "fill_slot",
             )
+
         question.attempts += 1
         return DialogueTurn(
             response=pending_prompt(question),

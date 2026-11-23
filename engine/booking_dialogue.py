@@ -43,8 +43,8 @@ def pending_prompt(question: PendingQuestion) -> str:
         return SLOT_PROMPTS[question.expected]
     if question.kind == "confirm":
         return (
-            "This is only a draft; booking confirmation is not available yet. "
-            "Correct any detail, or type 'start over'."
+            "Reply 'yes' to confirm this draft or 'no' to discard it. "
+            "You can also correct a booking detail before confirming."
         )
     raise ValueError("Choice questions are handled by the dialogue manager.")
 
@@ -128,8 +128,8 @@ def collect_details(
             continue
         frame.slots[slot] = value
 
-    # Enforce implemented business rules before treating a draft as ready.
-    # Availability and real booking confirmation will be added later.
+    # Enforce basic booking rules before presenting a draft for confirmation.
+    # The booking service checks these rules and court availability again on 'yes'.
     policy = BOOKING_POLICY
     validation_notice = ""
     date_value = frame.slots["date"]
@@ -179,8 +179,8 @@ def collect_details(
         return BookingUpdate(
             response=(
                 f"I've recorded the following draft: {summary}. "
-                "No reservation has been made. Booking confirmation is not available yet. "
-                "You can correct a detail or type 'start over'."
+                "No reservation has been made. "
+                "Reply 'yes' to confirm, 'no' to discard, or correct a detail."
             ),
             action="start_booking" if initial else "await_confirmation",
         )
