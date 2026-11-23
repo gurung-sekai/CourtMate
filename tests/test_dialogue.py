@@ -42,7 +42,8 @@ class TestDialogue(unittest.TestCase):
         """Explain what the current prototype can do."""
         response = respond("HELP", "help", None)
 
-        self.assertIn("not available", response)
+        self.assertIn("book a badminton or tennis court", response)
+        self.assertIn("Please give your name", response)
 
     def test_small_talk(self):
         """Respond appropriately when thanked."""
