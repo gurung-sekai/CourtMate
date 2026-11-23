@@ -54,6 +54,10 @@ def extract_name(message: str, *, awaiting_name: bool = False,
         return None
 
     candidate = match.group(1)
+    # For an implicit "I am X", a capitalised name is useful positive evidence.
+    # Otherwise ask for a bare name or an explicit "my name is X" statement.
+    if implicit_intro and not candidate[0].isupper():
+        return None
     if implicit_intro and candidate.casefold() in INVALID_INTRO_NAME_WORDS:
         return None
     if any(
@@ -63,3 +67,22 @@ def extract_name(message: str, *, awaiting_name: bool = False,
         return None
 
     return candidate.title()
+
+
+BARE_NAME_PATTERN = re.compile(
+    r"[A-Za-z]+(?:[-'][A-Za-z]+)*(?:\s+[A-Za-z]+(?:[-'][A-Za-z]+)*)?[.!]?"
+)
+
+
+def bare_name(message: str) -> str | None:
+    """Recognise a short name-shaped reply; the manager must check context/intent."""
+    clean = message.strip().rstrip(".!")
+    if not BARE_NAME_PATTERN.fullmatch(clean):
+        return None
+    if any(word.casefold() in INVALID_NAME_WORDS | INVALID_INTRO_NAME_WORDS
+           for word in clean.split()):
+        return None
+    # Do not turn first-person statements such as "I'm Done" into a bare name.
+    if re.match(r"^(?:i['’]m|i\s+am)\b", clean, re.I):
+        return None
+    return clean.title()

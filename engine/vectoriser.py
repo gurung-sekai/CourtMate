@@ -67,7 +67,9 @@ class TfidfVectoriser:
             raise ValueError("No usable terms found.")
 
         total_documents = len(corpus)
-        # Lab 1: IDF(t) = ln(N / df(t)); ubiquitous words have zero weight.
+        # Lecture 4 (L4): IDF(t) = log(N / df(t)); ubiquitous words have zero weight.
+        # Both TF and IDF use natural logs rather than base 10. A consistent
+        # change of base scales all weights equally and leaves cosine unchanged.
         new_idf = {
             term: math.log(total_documents / frequency)
             for term, frequency in document_frequencies.items()

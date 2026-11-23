@@ -246,6 +246,8 @@ class TestConversationFixes(unittest.TestCase):
             ("a week tomorrow", "2026-11-24"),
             ("a week today", "2026-11-23"),
             ("Friday week", "2026-11-27"),
+            ("tomorrow week", "2026-11-24"),
+            ("a week on Friday", "2026-11-27"),
         ):
             with self.subTest(message=message):
                 dates = [e for e in extract_entities(message, now=NOW).entities if e.slot == "date"]
@@ -300,7 +302,9 @@ class TestConversationFixes(unittest.TestCase):
         self.bot.process("my name is Bell")
         turn = self.bot.process("is a tennis court free tomorrow at 7pm?")
         self.assertEqual(turn.interpretation.intent, "AVAILABILITY")
-        self.assertIn("Available for 1 hour", turn.response)
+        self.assertIn("1 or 2 hours", turn.response)
+        self.assertIn("tennis", turn.response)
+        self.assertIn("Tue 17 Nov", turn.response)
         self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
         self.assertEqual(self.bot.session.pending_question.expected, "duration")
         turn = self.bot.process("1 hour")
@@ -337,6 +341,71 @@ class TestConversationFixes(unittest.TestCase):
         self.bot.process("call me Sam")
         self.assertIn("CM0001", self.bot.process("view my bookings").response)
         self.assertEqual(len(self.bot.booking_service.list_bookings("Bell")), 1)
+
+    def test_bare_name_after_opening_prompt(self):
+        for name in ("Bell", "Bell Gurung"):
+            self.setUp()
+            self.bot.session.awaiting_name = True
+            self.assertEqual(self.bot.process(name).action, "set_name")
+            self.assertEqual(self.bot.session.name, name)
+        self.setUp()
+        self.bot.session.awaiting_name = True
+        self.bot.process("I'm done")
+        self.assertIsNone(self.bot.session.name)
+        self.setUp()
+        self.bot.session.awaiting_name = True
+        self.assertNotEqual(self.bot.process("book tennis").action, "set_name")
+
+    def test_sport_typo_yes_and_no(self):
+        for typo, sport in (("badmington", "badminton"), ("tenis", "tennis")):
+            self.setUp()
+            turn = self.bot.process("book " + typo)
+            self.assertEqual(turn.response.count("?"), 1)
+            self.assertIn("Did you mean " + sport, turn.response)
+            self.bot.process("yes")
+            self.assertEqual(self.bot.session.frame.slots["sport"], sport)
+            self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+            self.setUp()
+            self.bot.process("book " + typo)
+            self.bot.process("no")
+            self.assertIsNone(self.bot.session.frame.slots["sport"])
+            self.bot.process("tennis")
+            self.assertEqual(self.bot.session.frame.slots["sport"], "tennis")
+
+    def test_availability_no_duration_alternatives_and_choice(self):
+        from engine.session import BookingFrame
+        occupied = BookingFrame(slots={"sport": "tennis", "date": "2026-11-17",
+                                       "start_time": "19:00", "duration": 60})
+        for owner in ("Alex", "Chris"):
+            self.assertTrue(self.bot.booking_service.create_booking(owner, occupied).success)
+        self.bot.process("my name is Bell")
+        turn = self.bot.process("is tennis available tomorrow at 7pm?")
+        self.assertIn("1.", turn.response)
+        options = self.bot.session.frame.offered_alternatives
+        self.assertTrue(options)
+        turn = self.bot.process("first")
+        self.assertEqual(turn.action, "select_alternative")
+        self.assertEqual(self.bot.session.frame.slots["start_time"], options[0])
+        self.assertIsNone(self.bot.session.frame.slots["duration"])
+        turn = self.bot.process("yes")
+        self.assertIn("choose a duration", turn.response)
+        self.assertIsNone(self.bot.session.frame.slots["duration"])
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+        self.bot.process("1 hour")
+        self.assertEqual(self.bot.process("yes").action, "confirm_booking")
+
+    def test_availability_duration_known_alternative_selection(self):
+        from engine.session import BookingFrame
+        occupied = BookingFrame(slots={"sport": "tennis", "date": "2026-11-17",
+                                       "start_time": "19:00", "duration": 60})
+        for owner in ("Alex", "Chris"):
+            self.bot.booking_service.create_booking(owner, occupied)
+        self.bot.process("my name is Bell")
+        turn = self.bot.process("is tennis available tomorrow at 7pm for 1 hour?")
+        self.assertIn("1.", turn.response)
+        self.assertEqual(self.bot.process("first").action, "select_alternative")
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+        self.assertEqual(self.bot.process("yes").action, "confirm_booking")
 
     def test_unbuilt_intents_explain_limit_and_next_step(self):
         from engine.nlg import respond
