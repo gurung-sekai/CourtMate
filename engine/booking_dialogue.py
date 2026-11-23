@@ -263,7 +263,11 @@ def collect_details(
     if rejected_past and missing == "date":
         notice = "That date is in the past. "
     elif problem is not None and not validation_notice:
-        if problem.reason:
+        if problem.reason and missing == "sport" and problem.text.casefold() in {"badmington", "tenis"}:
+            target = "badminton" if problem.text.casefold() == "badmington" else "tennis"
+            prior.on_resolve = f"confirm_{target}"
+            return BookingUpdate(f"Did you mean {target}? Reply yes, no, or name the sport.", "start_booking" if initial else "reprompt")
+        elif problem.reason:
             notice = problem.reason + " "
         elif vague_period:
             notice = f"{problem.text.capitalize()} covers several times. "

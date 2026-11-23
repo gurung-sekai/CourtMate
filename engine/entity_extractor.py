@@ -45,7 +45,7 @@ class ExtractionResult:
 
 # The longer sport name must be matched before the shorter word "tennis".
 SPORT_PATTERN = re.compile(
-    r"\b(?:table[\s-]+tennis|badminton|badmington|tennis|squash)\b",
+    r"\b(?:table[\s-]+tennis|badminton|badmington|tennis|tenis|squash)\b",
     re.IGNORECASE,
 )
 SUPPORTED_SPORTS = {"badminton", "tennis"}
@@ -72,7 +72,7 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
         if multiple:
             status: EntityStatus = "ambiguous"
             value = None
-        elif sport == "badmington":
+        elif sport in {"badmington", "tenis"}:
             status = "ambiguous"
             value = None
         elif sport in SUPPORTED_SPORTS:
@@ -90,7 +90,7 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
                 value=value,
                 status=status,
                 candidates=tuple(sorted(SUPPORTED_SPORTS)) if multiple else (),
-                reason="Did you mean badminton? Please type badminton or tennis." if sport == "badmington" else None,
+                reason=({"badmington": "Did you mean badminton?", "tenis": "Did you mean tennis?"}.get(sport) if not multiple else None),
             )
         )
 
@@ -102,7 +102,8 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
 DATE_PATTERN = re.compile(
     # Longest idioms first: otherwise "day after tomorrow" becomes tomorrow.
     r"\b(?P<after_tomorrow>(?:the\s+)?day\s+after\s+tomorrow)\b"
-    r"|\b(?P<week_relative>(?:a|one)\s+week\s+(?:today|tomorrow))\b"
+    r"|\b(?P<week_relative>(?:(?:a|one)\s+week\s+(?:today|tomorrow)|(?:today|tomorrow)\s+week))\b"
+    r"|\b(?P<week_on_weekday>(?:a|one)\s+week\s+on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
     r"|\b(?P<weekday_week>(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+week)\b"
     r"|\b(?:today|tomorrow|tonight)\b"
     r"|\b(?P<last_week>last\s+week)\b"
@@ -148,10 +149,10 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
         if match.group("after_tomorrow"):
             resolved_date = now.date() + timedelta(days=2)
         elif match.group("week_relative"):
-            offset = 8 if relative.endswith("tomorrow") else 7
+            offset = 8 if "tomorrow" in relative.split() else 7
             resolved_date = now.date() + timedelta(days=offset)
-        elif match.group("weekday_week"):
-            weekday = WEEKDAYS[relative.split()[0]]
+        elif match.group("weekday_week") or match.group("week_on_weekday"):
+            weekday = WEEKDAYS[relative.split()[-1] if match.group("week_on_weekday") else relative.split()[0]]
             resolved_date = now.date() + timedelta(days=(weekday - now.weekday()) % 7 + 7)
         elif match.group("last_week") is not None:
             # A past week is not one particular date.

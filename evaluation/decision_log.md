@@ -22,3 +22,5 @@ Do not claim that the form has been approved, sent or piloted until those action
 | 2026-11-23 | Repair unsafe implicit identity updates, relative-date idioms and clock formats; clarify ambiguous sport spelling. | Robustness and conversational recovery indicators. | Regression tests and scripted stress testing; no participant evidence yet. |
 | 2026-11-23 | Add read-only availability and session-owned booking views; retain explicit confirmation before writes. | Transaction progressivity, confirmation and scope control. | Uses existing in-memory service; no authentication or persistence. |
 | 2026-11-23 | Tag opt-in logs with session IDs and optional pseudonymous participant codes. | Usability measurement and data minimisation. | Raw dialogue remains potentially identifying; use approved consent and private storage. |
+
+| 2026-11-23 | Extend UK date idioms, allow contextual bare names, confirm spelling repairs, and align read-only alternative selection with booking dialogue. | Error prevention, clarification and progressivity. | Synthetic regression tests; no independent participant results yet. Matcher weights and training data unchanged. |

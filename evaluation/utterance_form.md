@@ -92,7 +92,7 @@ P17 — You want an assistant to start playing a particular song for you. What w
 
 P18 — You would like a tennis court on the next Wednesday at 9 in the morning, for two hours. What would you type?
 
-P19 — You want to reserve a badminton court on 27 November 2026, starting at 5pm, for two hours. What would you type?
+P19 — You want a badminton court on 27 November 2026, starting at 5pm, for two hours. What would you type?
 
 P20 — You want a tennis court tomorrow for one hour, starting at eight, but have not decided whether to go in the morning or evening. What would you type?
 
