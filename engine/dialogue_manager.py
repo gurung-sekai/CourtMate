@@ -232,6 +232,31 @@ class DialogueManager:
         question = self.session.pending_question
         assert question is not None
 
+        # A request to cancel a booking while drafting one may refer to
+        # abandoning this draft or cancelling an existing reservation.
+        # Neither action is performed until the user clarifies.
+        if (
+            self.session.frame is not None
+            and re.search(
+                r"\b(?:cancel|delete)\s+(?:my\s+)?(?:booking|reservation)\b",
+                message,
+                re.IGNORECASE,
+            )
+        ):
+            return DialogueTurn(
+                response=(
+                    "Do you want to abandon your current draft, "
+                    "or cancel an existing booking? "
+                    "No reservation has been changed."
+                ),
+                interpretation=Interpretation(
+                    text=message,
+                    kind="intent",
+                    intent="CANCEL_BOOKING",
+                ),
+                action="clarify_task_switch",
+            )
+
         if question.kind == "slot":
             return self._handle_booking_slot(message, question)
         if question.kind == "confirm":
