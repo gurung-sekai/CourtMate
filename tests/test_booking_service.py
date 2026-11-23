@@ -241,7 +241,8 @@ class TestBookingService(unittest.TestCase):
             "badminton", "2026-11-17", "20:00", 120, owner="Chris"
         )
         self.assertNotIn("21:00", offered)
-        self.assertEqual(offered[0], "19:00")
+        # 19:00 would overlap the 20:00 booking, so 18:00 is nearest.
+        self.assertEqual(offered[0], "18:00")
 
     def test_no_alternatives_when_both_courts_are_full_all_day(self):
         for hour in range(8, 22, 2):
