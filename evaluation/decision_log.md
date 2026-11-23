@@ -27,3 +27,5 @@ Do not claim that the form has been approved, sent or piloted until those action
 
 | 2026-11-23 | Define next weekday as the following calendar week and test all 49 reference/target weekday pairs. | Error prevention and reproducibility; a Monday-only clock masked the defect. | Weekday matrix regression tests; synthetic verification, not user accuracy evidence. |
 | 2026-11-23 | Separate verification from validation; compare raw matcher and full routing and vary entity reference clocks. | Rigorous and reproducible evaluation. | Protocol updated; no participant data or measured accuracy yet. |
+
+| 2026-11-23 | Preserve the terminal encoding but replace unrepresentable output characters to avoid redirected Windows stdout crashes. | System execution robustness and portability. | Subprocess regression forces cp1252; CI covers Linux and Windows. No changes to intent matching, extraction or booking logic. |

@@ -2,6 +2,7 @@
 """Run CourtMate's command-line chatbot."""
 
 import argparse
+import sys
 from pathlib import Path
 
 from engine.conversation_logger import ConversationLogger
@@ -58,6 +59,9 @@ def main(log_path: str | Path | None = None, *, participant_id: str | None = Non
 
 
 if __name__ == "__main__":
+    # Redirected Windows stdout may use cp1252; preserve its encoding but
+    # replace unsupported characters instead of crashing on Unicode QA text.
+    sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(
         description="CourtMate command-line chatbot"
     )

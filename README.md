@@ -38,7 +38,7 @@ From the repository root:
 python -m unittest discover -s tests -v
 ```
 
-The tests cover entity recognition, booking validation, dialogue recovery, confirmation and in-memory conflicts. GitHub Actions also runs the suite on pull requests.
+The tests cover entity recognition, booking validation, dialogue recovery, confirmation and in-memory conflicts. GitHub Actions also runs the suite and stress check on Linux and Windows, including a regression test for redirected output with a legacy Windows encoding.
 
 ## Known limitations
 
