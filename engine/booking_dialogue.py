@@ -158,9 +158,6 @@ def collect_details(
         if re.search(r"\b(?:not|no|instead of)\s*$", before, re.IGNORECASE):
             continue
         frame.slots[slot] = value
-        if slot == "start_time":
-            # A supplied clock time supersedes the earlier period hint.
-            frame.time_period = None
         if slot == session.required_repair:
             session.required_repair = None
 
@@ -199,6 +196,9 @@ def collect_details(
             if not validation_notice:
                 validation_notice = issue.message + " "
             frame.slots[issue.field] = None
+
+    if frame.slots["start_time"] is not None:
+        frame.time_period = None
 
     changed = frame.slots != previous
     missing = session.required_repair or next((key for key in SLOT_ORDER if frame.slots[key] is None), None)

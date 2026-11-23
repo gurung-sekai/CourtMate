@@ -286,7 +286,8 @@ def extract_times(
     """Extract times, using a known period only to constrain ambiguous hours."""
     entities = []
     explicit_period = time_period(text)
-    period = explicit_period or period_hint
+    competing_periods = bool(VAGUE_TIME_PATTERN.search(text)) and explicit_period is None
+    period = explicit_period or (None if competing_periods else period_hint)
     # Bare numbers are clock replies only when the dialogue asks for a time.
     if expected_time and re.fullmatch(r"\s*\d{1,2}\s*[.!]?\s*", text):
         bare = re.search(r"\d{1,2}", text)
@@ -382,7 +383,10 @@ def extract_times(
                 )
 
         reason = None
-        if status == "ambiguous" and candidates and period:
+        if competing_periods:
+            value, status, candidates = None, "ambiguous", ()
+            reason = "Please choose one period and start time."
+        elif status == "ambiguous" and candidates and period:
             candidates = tuple(c for c in candidates
                                if int(c[:2]) in PERIOD_HOURS[period])
             if len(candidates) == 1:

@@ -9,8 +9,9 @@ from evaluation.prepare_responses import PROMPTS, prepare
 from evaluation.split_participants import (
     divide_by_participant,
     load_utterances,
-    save_split,
+    save_split, label_counts,
 )
+from evaluation.sample_qa_questions import sample
 
 
 class TestEvaluationPreparation(unittest.TestCase):
@@ -73,6 +74,24 @@ class TestEvaluationPreparation(unittest.TestCase):
             writer.writerow(("AB1234", "P01", "hello", "MAGIC"))
         with self.assertRaises(ValueError):
             load_utterances(path)
+
+    def test_label_counts_include_absent_and_unlabelled(self):
+        counts = label_counts([{"gold_intent": "BOOK"}, {"gold_intent": ""}])
+        self.assertEqual(counts["BOOK"], 1)
+        self.assertEqual(counts["QA"], 0)
+        self.assertEqual(counts["UNLABELLED"], 1)
+
+    def test_stratified_qa_sample_matches_prompt_key(self):
+        root = Path(__file__).resolve().parents[1]
+        dataset = root / "data" / "COMP3074-CW1-Dataset.csv"
+        first = sample(dataset)
+        self.assertEqual(first, sample(dataset))
+        self.assertEqual(len(first), 8)
+        with (root / "evaluation" / "prompt_key.csv").open(newline="", encoding="utf-8") as handle:
+            key = list(csv.DictReader(handle))
+        self.assertEqual(len(key), len(PROMPTS))
+        self.assertEqual({r["source_question_id"] for r in key if r["provisional_label"] == "QA"},
+                         {r["QuestionID"] for r in first})
 
     def test_too_few_participants_rejected(self):
         rows = [{"participant_id": "AB1234", "prompt_id": "P01",
