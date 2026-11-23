@@ -81,7 +81,7 @@ class TestEntityExtractor(unittest.TestCase):
                 self.assertEqual(matches[0].span, (0, len(phrase)))
 
     def test_silent_duration_misreads_are_flagged(self):
-        for phrase in ("an hour or two", "1hr 30", "1.5 hours"):
+        for phrase in ("an hour or two", "1hr 30"):
             with self.subTest(phrase=phrase):
                 result = self.extract(phrase)
                 self.assertNotIn("duration", result.values)
@@ -89,6 +89,11 @@ class TestEntityExtractor(unittest.TestCase):
                 self.assertEqual(len(matches), 1)
                 self.assertEqual(matches[0].text, phrase)
                 self.assertNotEqual(matches[0].status, "resolved")
+
+    def test_decimal_durations_are_exact_not_ambiguous(self):
+        for phrase, minutes in (("1.5 hours", 90), ("2.5 hours", 150), ("1.0 hours", 60)):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self.extract(phrase).values.get("duration"), minutes)
 
     def test_additional_duration_phrasings(self):
         self.assertEqual(self.extract("two and a half hours").values.get("duration"), 150)

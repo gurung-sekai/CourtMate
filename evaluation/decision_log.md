@@ -29,3 +29,5 @@ Do not claim that the form has been approved, sent or piloted until those action
 | 2026-11-23 | Separate verification from validation; compare raw matcher and full routing and vary entity reference clocks. | Rigorous and reproducible evaluation. | Protocol updated; no participant data or measured accuracy yet. |
 
 | 2026-11-23 | Preserve the terminal encoding but replace unrepresentable output characters to avoid redirected Windows stdout crashes. | System execution robustness and portability. | Subprocess regression forces cp1252; CI covers Linux and Windows. No changes to intent matching, extraction or booking logic. |
+
+| 2026-11-23 | Reject multi-court requests explicitly, avoid impossible time alternatives, report decimal duration policy errors, guard non-name replies and recognise midday. | Error prevention, honest feedback and confirmation. | Regression verification before freezing; classifier training examples and thresholds remain unchanged. |

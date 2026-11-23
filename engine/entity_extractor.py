@@ -293,7 +293,7 @@ HOUR_WORDS = {
 TIME_PATTERN = re.compile(
     r"\b(?P<half>half\s+(?:past\s+)?"
     r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2}))\b"
-    r"|\b(?P<special>noon|midnight)\b"
+    r"|\b(?P<special>noon|midday|midnight)\b"
     r"|(?<![\w/])(?P<colon_hour>\d{1,2}):(?P<minute>\d{2})"
     r"\s*(?P<colon_suffix>am|pm)?\b"
     r"|(?<![\w/])(?P<dot_hour>\d{1,2})\.(?P<dot_minute>\d{2})\s*(?P<dot_suffix>am|pm)\b"
@@ -367,8 +367,32 @@ def extract_times(
             value=None, status="ambiguous",
         ))
 
+    # A shared suffix in "6 or 7pm" applies to both hours. Keep the
+    # alternatives explicit rather than silently selecting the last clock.
+    shared_suffix = re.compile(
+        r"(?<![\w/])(?:at\s+)?(\d{1,2})\s+or\s+(\d{1,2})\s*(am|pm)\b", re.I
+    )
+    alternatives = list(shared_suffix.finditer(text))
+    for match in alternatives:
+        first, second = int(match.group(1)), int(match.group(2))
+        suffix = match.group(3).casefold()
+        valid = all(1 <= hour <= 12 for hour in (first, second))
+        options = tuple(dict.fromkeys(
+            format_time(hour % 12 + (12 if suffix == "pm" else 0), 0)
+            for hour in (first, second)
+        )) if valid else ()
+        if period and not competing_periods:
+            options = tuple(c for c in options if int(c[:2]) in PERIOD_HOURS[period])
+        if competing_periods:
+            options = ()
+        entities.append(EntityMatch(
+            "start_time", match.group(), match.span(), None,
+            "ambiguous" if options or competing_periods else "invalid", options,
+            "Please choose one period and start time." if competing_periods else None,
+        ))
+
     for match in TIME_PATTERN.finditer(text):
-        if any(rng.start() <= match.start() < rng.end() for rng in ranges):
+        if any(rng.start() <= match.start() < rng.end() for rng in (*ranges, *alternatives)):
             continue
         original = match.group()
         end_time_context = re.search(
@@ -382,7 +406,7 @@ def extract_times(
         suffix = suffix.casefold() if suffix else None
 
         if match.group("special"):
-            value = "12:00" if original.casefold() == "noon" else "00:00"
+            value = "12:00" if original.casefold() in {"noon", "midday"} else "00:00"
         else:
             if match.group("half"):
                 spoken_hour = original.casefold().split()[-1]
@@ -537,9 +561,9 @@ INCOMPLETE_DURATION_PATTERN = re.compile(
     r"(?!\s*(?:minutes?|mins?)\b)",
     re.IGNORECASE,
 )
-# Example: '1.5 hours' is ambiguous under the whole-hour policy.
+# Example: '2.5 hours' has an exact duration of 150 minutes, not an ambiguity.
 DECIMAL_DURATION_PATTERN = re.compile(
-    r"(?<![\w.])\d+\.\d+\s*(?:hours?|hrs?|minutes?|mins?)\b",
+    r"(?<![\w.])(?P<whole>\d+)\.(?P<fraction>\d+)\s*(?P<unit>hours?|hrs?|minutes?|mins?)\b",
     re.IGNORECASE,
 )
 # Example: 'one and a half hours' yields 90 minutes before validation.
@@ -585,7 +609,6 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     for pattern in (
         DURATION_RANGE_PATTERN, DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN,
         DURATION_ALTERNATIVE_PATTERN, INCOMPLETE_DURATION_PATTERN,
-        DECIMAL_DURATION_PATTERN,
     ):
         for match in pattern.finditer(text):
             if any(match.start() < e.span[1] and e.span[0] < match.end()
@@ -595,6 +618,28 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
                 slot="duration", text=match.group(), span=match.span(),
                 value=None, status="ambiguous",
             ))
+
+    # Parse exact minute values without rounding or converting enormous integers.
+    # Policy validation, not ambiguity handling, rejects unsupported durations.
+    for match in DECIMAL_DURATION_PATTERN.finditer(text):
+        if any(match.start() < e.span[1] and e.span[0] < match.end()
+               for e in entities):
+            continue
+        whole = parse_duration_amount(match.group("whole"))
+        fraction = match.group("fraction").rstrip("0")
+        multiplier = 60 if match.group("unit").casefold().startswith("h") else 1
+        total = whole * multiplier
+        valid = len(fraction) <= 9
+        if valid and fraction:
+            extra, remainder = divmod(int(fraction) * multiplier, 10 ** len(fraction))
+            total += extra
+            valid = remainder == 0
+        valid = valid and total > 0
+        entities.append(EntityMatch(
+            "duration", match.group(), match.span(), total if valid else None,
+            "resolved" if valid else "invalid",
+            reason=None if valid else "Bookings are 1 or 2 hours.",
+        ))
 
     for match in SPOKEN_HALF_DURATION_PATTERN.finditer(text):
         if any(match.start() < e.span[1] and e.span[0] < match.end()
