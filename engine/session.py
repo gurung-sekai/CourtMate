@@ -67,3 +67,6 @@ class SessionState:
     frame: BookingFrame | None = None
     pending_question: PendingQuestion | None = None
     suspended_question: PendingQuestion | None = None
+    last_confirmed_sport: str | None = None
+    last_confirmed_duration: int | None = None
+    required_repair: str | None = None
