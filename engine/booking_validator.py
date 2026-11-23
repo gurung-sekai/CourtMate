@@ -20,6 +20,12 @@ class BookingPolicy:
     allowed_durations: tuple[int, ...] = (60, 120)
 
 
+# One policy is shared by draft collection and the booking service.
+DEFAULT_BOOKING_POLICY = BookingPolicy(
+    allowed_sports=frozenset({"badminton", "tennis"})
+)
+
+
 @dataclass(frozen=True)
 class ValidationIssue:
     """Describe why a booking detail is unacceptable."""
@@ -267,3 +273,43 @@ def validate_duration(
             "to finish before the centre closes.",
         ),)
     return ()
+
+
+def validate_complete_booking(
+    frame: BookingFrame,
+    *,
+    policy: BookingPolicy,
+    now: datetime,
+) -> tuple[ValidationIssue, ...]:
+    """Validate all booking fields before a reservation can be stored.
+
+    This reuses the field checks used during conversation, but does not trust
+    that a caller has already collected or validated the draft.
+    """
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be a timezone-aware datetime")
+
+    issues = list(validate_booking(frame, policy=policy))
+    slots = frame.slots
+    day_value = slots.get("date")
+    date_issues = validate_date(day_value, today=to_uk_time(now).date(), policy=policy)
+    issues.extend(date_issues)
+
+    start = slots.get("start_time")
+    if not date_issues:
+        issues.extend(validate_start_time(
+            start,
+            booking_date=date.fromisoformat(day_value),
+            now=now,
+            policy=policy,
+        ))
+    elif start is None or start == "":
+        issues.append(ValidationIssue(
+            "start_time", "missing_start_time", "Please provide a booking start time."
+        ))
+    # Date format errors should be repaired before checking relative times.
+
+    issues.extend(validate_duration(
+        slots.get("duration"), start_time=start, policy=policy,
+    ))
+    return tuple(issues)

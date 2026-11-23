@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from engine.booking_validator import (
-    BookingPolicy, validate_date, validate_duration, validate_start_time,
+    DEFAULT_BOOKING_POLICY, validate_date, validate_duration, validate_start_time,
 )
 from engine.uk_clock import to_uk_time
 from engine.entity_extractor import extract_entities
@@ -25,7 +25,7 @@ SLOT_PROMPTS = {
 }
 
 
-BOOKING_POLICY = BookingPolicy(allowed_sports=frozenset({"badminton", "tennis"}))
+BOOKING_POLICY = DEFAULT_BOOKING_POLICY
 
 
 @dataclass(frozen=True)

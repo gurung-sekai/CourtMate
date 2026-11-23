@@ -2,7 +2,7 @@
 
 CourtMate is a Python command-line prototype for a **fictional university sports court booking assistant**, developed as practice for COMP3074 Human–AI Interaction at the University of Nottingham.
 
-## Current status (Phase 4.4A: dialogue safety and draft collection)
+## Current status (Phase 4.4B: validated in-memory booking service)
 
 Implemented:
 - A custom unigram/bigram TF-IDF vectoriser, cosine similarity search, and similarity-based intent recognition.
@@ -19,9 +19,32 @@ Implemented:
 - Sport, date, start-time and duration validation; date/time/duration rules run during draft collection. The fictional centre permits 60- or 120-minute bookings **starting on the hour**, from 08:00, finishing by 22:00.
 - Common spoken dates (weekdays, full/abbreviated named months and ordinals) and safe handling of ambiguous or incomplete time/duration ranges and end-time expressions.
 - Contextual time disambiguation: an unclear hour is only chosen automatically when exactly one clock interpretation satisfies the booking policy.
+- Complete server-side booking-frame validation using the existing sport, date, time and duration rules.
+- A **standalone in-memory booking service** that assigns B1/B2 or T1/T2, rechecks validity and availability, prevents overlapping courts and owner bookings, and returns actionable error messages.
+- Deterministic booking references and immutable record snapshots (data lasts for one service instance only).
 - Unit tests and scenario-based regression tests.
 
-**Not implemented yet:** The CLI does *not* create, change, cancel, or persist reservations. It collects a **draft** only; saying `yes` does not create a booking. Complete booking-frame validation, availability checking, persistence, live booking confirmation, and usability evaluation are future work.
+**Not implemented yet:** Although the in-memory service can create records when called directly by Python, the CLI is **still draft-only**; typing `yes` does not create a booking. Dialogue integration/explicit confirmation (Phase 4.4C), interactive alternatives, database persistence, view/modify/cancel dialogues and usability evaluation remain future work. Owner names are not authenticated; this is not a real-world secure booking system.
+
+### In-memory service (developer/testing interface)
+
+```python
+from engine.booking_service import BookingService
+from engine.session import BookingFrame
+
+service = BookingService()
+frame = BookingFrame(slots={
+    "sport": "badminton",
+    "date": "2026-11-24",  # Must be within the current 14-day booking window
+    "start_time": "18:00",
+    "duration": 60,
+})
+result = service.create_booking("Alex", frame)
+print(result.status, result.message)
+```
+
+The service accepts only valid booking slots at the time of the call. It uses a simple Python list and deterministic first-free allocation. It is intentionally not connected to the chatbot until explicit confirmation handling is implemented.
+
 
 ## Requirements
 
@@ -91,7 +114,8 @@ Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and duratio
 - `engine/intent_matcher.py` / `engine/matcher_factory.py`: intent matching and production/test configuration.
 - `engine/qa_retriever.py`: general dataset retrieval.
 - `engine/entity_extractor.py`: slot extraction without transaction side effects.
-- `engine/booking_validator.py`: sport, date, on-the-hour start-time, duration and closing-time rules.
+- `engine/booking_validator.py`: sport, date, on-the-hour start-time, duration and closing-time rules; complete pre-reservation validation.
+- `engine/booking_service.py`: in-memory court allocation, conflict detection and read-only owner listing.
 - `engine/uk_clock.py`: standard-library UK civil time and BST conversion.
 - `engine/session.py`, `engine/interpretation.py`, `engine/dialogue_manager.py`: dialogue models and routing.
 - `engine/identity.py`, `engine/nlg.py`: identity and response templates.
