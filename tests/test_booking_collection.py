@@ -237,9 +237,12 @@ class TestBookingCollection(unittest.TestCase):
         self.assertEqual(self.bot.session.pending_question.expected, "duration")
         self.assertIn("1 or 2 hours", turn.response)
 
-    def test_decline_discards_draft(self):
+    def test_decline_offers_repair_before_discard(self):
         self.bot.process("Book badminton tomorrow at 6pm for an hour")
-        self.assertEqual(self.bot.process("no").action, "abandon_booking")
+        frame = self.bot.session.frame
+        self.assertEqual(self.bot.process("no").action, "reprompt")
+        self.assertIs(self.bot.session.frame, frame)
+        self.assertEqual(self.bot.process("discard draft").action, "abandon_booking")
         self.assertIsNone(self.bot.session.frame)
 
     def test_cancel_request_during_draft_requires_clarification(self):

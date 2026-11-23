@@ -72,12 +72,16 @@ class TestBookingConfirmation(unittest.TestCase):
         self.assertEqual(self.bot.process("yes").action, "confirm_booking")
         self.assertEqual(len(self.service.list_bookings("Alex")), 1)
 
-    def test_plain_no_discards_without_writing(self):
+    def test_plain_no_asks_about_changes_without_writing(self):
         self.start()
+        frame = self.bot.session.frame
         result = self.bot.process("no")
-        self.assertEqual(result.action, "abandon_booking")
-        self.assertIsNone(self.bot.session.frame)
+        self.assertEqual(result.action, "reprompt")
+        self.assertIs(self.bot.session.frame, frame)
+        self.assertIn("change", result.response)
         self.assertEqual(self.service.list_bookings("Alex"), ())
+        self.assertEqual(self.bot.process("discard draft").action, "abandon_booking")
+        self.assertIsNone(self.bot.session.frame)
 
     def test_reset_and_exit_cannot_confirm(self):
         for command in ("start over", "exit"):
@@ -108,12 +112,11 @@ class TestBookingConfirmation(unittest.TestCase):
         self.bot.process("yes")
         self.assertEqual(self.service.list_bookings("Alex"), ())
 
-    def test_yes_please_is_not_an_implicit_confirmation(self):
+    def test_yes_please_is_explicit_confirmation(self):
         self.start()
         turn = self.bot.process("yes please")
-        self.assertEqual(turn.action, "reprompt")
-        self.assertIn("Reply 'yes'", turn.response)
-        self.assertEqual(self.service.list_bookings("Alex"), ())
+        self.assertEqual(turn.action, "confirm_booking")
+        self.assertEqual(len(self.service.list_bookings("Alex")), 1)
 
     def test_booked_courts_are_rechecked_at_confirmation(self):
         # Another user occupies all courts after the draft is assembled.
