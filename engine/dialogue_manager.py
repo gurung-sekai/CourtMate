@@ -58,6 +58,20 @@ CHOICE_ALIASES = {
 
 ORDINALS = {"first": 0, "second": 1, "third": 2}
 
+# Distinguish an instruction to cancel from a question about cancellation.
+CANCELLATION_REFERENCE = re.compile(
+    r"\b(?:cancel|delete)\s+(?:(?:my|the|a|an existing)\s+)?(?:booking|reservation)\b",
+    re.IGNORECASE,
+)
+CANCELLATION_QUESTION = re.compile(
+    r"^(?:can|could|how|what|why|is|are|do|does|would|will)\b",
+    re.IGNORECASE,
+)
+CANCELLATION_NEGATION = re.compile(
+    r"\b(?:don't|do not|never|not)\s+(?:want to\s+)?(?:cancel|delete)\b",
+    re.IGNORECASE,
+)
+
 
 @dataclass(frozen=True)
 class DialogueTurn:
@@ -288,17 +302,38 @@ class DialogueManager:
 
             return self._reprompt(message, question)
 
-        # A request to cancel a booking while drafting one may refer to
-        # abandoning this draft or cancelling an existing reservation.
-        # Neither action is performed until the user clarifies.
-        if (
-            self.session.frame is not None
-            and re.search(
-                r"\b(?:cancel|delete)\s+(?:my\s+)?(?:booking|reservation)\b",
-                message,
-                re.IGNORECASE,
-            )
-        ):
+        # Cancellation questions are information requests, not task switches.
+        # Do not mutate or suspend the active booking question.
+        if self.session.frame is not None and CANCELLATION_REFERENCE.search(message):
+            if CANCELLATION_NEGATION.search(message):
+                return DialogueTurn(
+                    response=(
+                        "Okay, I won't cancel anything. "
+                        + (self._choice_prompt(question) if question.kind == "choice"
+                           else pending_prompt(question))
+                    ),
+                    interpretation=Interpretation(text=message, kind="intent"),
+                    action="intent_response",
+                )
+            if CANCELLATION_QUESTION.match(message) or message.endswith("?"):
+                answer = (
+                    "Cancelling an existing booking is not available yet. "
+                    "No reservation has been changed."
+                )
+                return DialogueTurn(
+                    response=answer + "\n" + (
+                        self._choice_prompt(question) if question.kind == "choice"
+                        else pending_prompt(question)
+                    ),
+                    interpretation=Interpretation(
+                        text=message, kind="qa", answer=answer,
+                    ),
+                    action="qa_answer",
+                )
+
+        # An explicit cancellation request during an unfinished booking may
+        # mean abandoning the draft or cancelling a saved reservation.
+        if self.session.frame is not None and CANCELLATION_REFERENCE.search(message):
             self.session.suspended_question = question
             self.session.pending_question = PendingQuestion(
                 kind="choice",

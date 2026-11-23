@@ -64,10 +64,28 @@ def collect_details(
 
     previous = dict(frame.slots)
     result = extract_entities(text, now=now)
-    correcting = re.search(
+    explicit_correction = re.search(
         r"\b(?:make it|change(?: it)? to|move(?: it)? to|actually|instead|rather|yes but)\b",
         text, re.IGNORECASE,
     ) is not None
+    # In the confirmation stage, a newly offered value is a correction even
+    # without "make it". An ambiguous correction must clear the old slot.
+    correcting = explicit_correction or (
+        session.phase == DialoguePhase.AWAITING_CONFIRMATION
+        and bool(result.entities)
+        and not text.rstrip().endswith("?")
+    )
+
+    # The duration question explicitly offers 1 or 2 hours, so these short
+    # replies are unambiguous ONLY when answering that particular question.
+    question = session.pending_question
+    if (
+        question is not None and question.kind == "slot"
+        and question.expected == "duration"
+    ):
+        short_answer = text.strip().casefold()
+        if short_answer in {"1", "one", "2", "two"}:
+            frame.slots["duration"] = 60 if short_answer in {"1", "one"} else 120
 
     # Fill duration before time so duration may disambiguate "at 9".
     for slot in ("sport", "date", "duration", "start_time"):

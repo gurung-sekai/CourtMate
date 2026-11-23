@@ -12,6 +12,22 @@ NAME_PATTERN = re.compile(
     re.IGNORECASE
 )
 
+# A short self-introduction is accepted without treating arbitrary "I'm ..."
+# messages as names. Full names can still use "my name is ...".
+INTRO_NAME_PATTERN = re.compile(
+    r"(?:(?:hi|hello|hey)[!,.]?\s+)?"
+    r"(?:i['’]m|i am)\s+"
+    r"([A-Za-z]+(?:[-'][A-Za-z]+)*)[.!]?",
+    re.IGNORECASE,
+)
+
+INVALID_INTRO_NAME_WORDS = {
+    "a", "an", "the", "not", "fine", "good", "great", "okay", "ok",
+    "tired", "hungry", "sad", "happy", "busy", "sick", "sorry",
+    "here", "ready", "free", "late", "early", "bored", "well",
+    "going", "trying", "looking", "thinking", "booking",
+}
+
 # Reject common commands and negations mistaken for names.
 INVALID_NAME_WORDS = {
     "later", "back", "tomorrow", "today", "tonight", "now",
@@ -22,11 +38,18 @@ INVALID_NAME_WORDS = {
 
 def extract_name(message: str) -> str | None:
     """Recognise a name without confusing it with a command."""
-    match = NAME_PATTERN.fullmatch(message.strip())
+    clean = message.strip()
+    match = NAME_PATTERN.fullmatch(clean)
+    implicit_intro = False
+    if not match:
+        match = INTRO_NAME_PATTERN.fullmatch(clean)
+        implicit_intro = match is not None
     if not match:
         return None
 
     candidate = match.group(1)
+    if implicit_intro and candidate.casefold() in INVALID_INTRO_NAME_WORDS:
+        return None
     if any(
         word.casefold() in INVALID_NAME_WORDS
         for word in candidate.split()

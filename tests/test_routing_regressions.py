@@ -67,6 +67,11 @@ class TestRoutingRegressions(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIsNone(extract_name(phrase))
         self.assertEqual(extract_name("Hi, my name is james"), "James")
+        self.assertEqual(extract_name("Hello I'm Laura"), "Laura")
+        self.assertEqual(extract_name("I'm Laura"), "Laura")
+        for phrase in ("I'm tired", "I'm fine", "I'm a student"):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(extract_name(phrase))
 
     def test_fuzzy_goodbye_does_not_end_session(self):
         """Only explicit farewell commands may close the chatbot."""

@@ -302,6 +302,83 @@ class TestBookingCollection(unittest.TestCase):
         )
 
 
+    def test_ambiguous_time_proposal_clears_old_draft_time(self):
+        self.bot.process("Book tennis tomorrow at 6pm for an hour")
+        original = self.bot.session.frame.slots["start_time"]
+        self.assertEqual(original, "18:00")
+
+        turn = self.bot.process("at 8")
+
+        self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+        self.assertIn("08:00", turn.response)
+        self.assertIn("20:00", turn.response)
+
+    def test_cancellation_question_is_not_task_switch(self):
+        for draft in (
+            "Book badminton",
+            "Book badminton tomorrow at 6pm for an hour",
+        ):
+            with self.subTest(draft=draft):
+                self.setUp()
+                self.bot.process(draft)
+                previous_question = self.bot.session.pending_question
+                previous_frame = self.bot.session.frame
+                previous_slots = dict(previous_frame.slots)
+                turn = self.bot.process("Can I cancel my booking?")
+
+                self.assertEqual(turn.action, "qa_answer")
+                self.assertIs(self.bot.session.pending_question, previous_question)
+                self.assertIs(self.bot.session.frame, previous_frame)
+                self.assertEqual(self.bot.session.frame.slots, previous_slots)
+                self.assertIsNone(self.bot.session.suspended_question)
+                self.assertIn("not available", turn.response)
+
+    def test_why_cancel_question_without_question_mark(self):
+        self.bot.process("Book badminton")
+        question = self.bot.session.pending_question
+        turn = self.bot.process("How do I cancel my booking")
+        self.assertEqual(turn.action, "qa_answer")
+        self.assertIs(self.bot.session.pending_question, question)
+
+    def test_negated_cancellation_request_does_not_switch_tasks(self):
+        self.bot.process("Book badminton")
+        question = self.bot.session.pending_question
+        turn = self.bot.process("I don't want to cancel my booking")
+        self.assertNotEqual(turn.action, "clarify_task_switch")
+        self.assertIs(self.bot.session.pending_question, question)
+        self.assertIsNotNone(self.bot.session.frame)
+
+    def test_duration_short_number_only_in_duration_context(self):
+        for answer, minutes in (("1", 60), ("2", 120), ("one", 60), ("two", 120)):
+            with self.subTest(answer=answer):
+                self.setUp()
+                self.bot.process("Book tennis tomorrow at 6pm")
+                self.assertEqual(self.bot.session.pending_question.expected, "duration")
+                self.bot.process(answer)
+                self.assertEqual(self.bot.session.frame.slots["duration"], minutes)
+                self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
+
+    def test_first_date_reply_after_cancellation_detour_is_accepted(self):
+        self.bot.process("Book badminton")
+        self.bot.process("Actually I want to cancel my booking")
+        self.bot.process("cancel an existing booking")
+        turn = self.bot.process("tomorrow")
+        self.assertEqual(turn.action, "fill_slot")
+        self.assertEqual(self.bot.session.frame.slots["date"], "2026-11-17")
+        self.assertEqual(self.bot.session.pending_question.expected, "start_time")
+
+    def test_implicit_name_intro_preserves_explicit_name_validation(self):
+        turn = self.bot.process("Hello I'm Laura")
+        self.assertEqual(turn.action, "set_name")
+        self.assertEqual(self.bot.session.name, "Laura")
+
+        self.setUp()
+        turn = self.bot.process("I'm tired")
+        self.assertNotEqual(turn.action, "set_name")
+        self.assertIsNone(self.bot.session.name)
+
 
 if __name__ == "__main__":
     unittest.main()

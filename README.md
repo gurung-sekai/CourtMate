@@ -2,7 +2,7 @@
 
 CourtMate is a Python command-line prototype for a **fictional university sports court booking assistant**, developed as practice for COMP3074 Human–AI Interaction at the University of Nottingham.
 
-## Current status (Phase 4.3D: safe draft collection and duration validation)
+## Current status (Phase 4.4A: dialogue safety and draft collection)
 
 Implemented:
 - A custom unigram/bigram TF-IDF vectoriser, cosine similarity search, and similarity-based intent recognition.
@@ -12,6 +12,9 @@ Implemented:
 - A modular dialogue manager, structured interpretations, and optional local JSONL logs.
 - A booking entity extractor for supported sports, relative and numeric UK dates, clock times, and durations. Extracted values include source spans and ambiguity statuses.
 - Contextual draft booking conversations: missing slot questions, corrections, clarification, QA detours, help, resetting, and safe acknowledgement of unfinished reservations.
+- Safe clarification of cancellation versus draft abandonment, preservation of interrupted booking questions, and information-seeking cancellation detours.
+- Confirmation-stage ambiguous corrections clear stale draft values; duration-only replies such as "2" are interpreted only while answering the duration question.
+- Recognition of short name introductions such as "Hello I'm Laura", with guarded rejection of common descriptive "I'm ..." phrases.
 - Standard-library-only UK clock handling and reproducible boundary tests (including BST changes).
 - Sport, date, start-time and duration validation; date/time/duration rules run during draft collection. The fictional centre permits 60- or 120-minute bookings **starting on the hour**, from 08:00, finishing by 22:00.
 - Common spoken dates (weekdays, full/abbreviated named months and ordinals) and safe handling of ambiguous or incomplete time/duration ranges and end-time expressions.
