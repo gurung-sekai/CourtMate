@@ -51,6 +51,13 @@ print(result.status, result.message)
 The service accepts only valid booking slots at the time of the call. It uses a simple Python list and deterministic first-free allocation. The CLI now calls the service only after an explicit confirmation; this code snippet demonstrates the service directly.
 
 
+## Dialogue routing
+
+Phase 4.5A shares name, QA and off-task routing across conversation states.
+Cancellation phrases are recognised by engine/cancellation.py. This refactor
+keeps existing user-facing behaviour unchanged; conversational improvements
+are planned for the next phase.
+
 ## Independent evaluation preparation
 
 A draft participant questionnaire, frozen routing-label guide and reproducible

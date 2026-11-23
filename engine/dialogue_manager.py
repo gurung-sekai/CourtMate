@@ -9,6 +9,7 @@ from engine.uk_clock import to_uk_time
 
 from engine.booking_dialogue import collect_details, pending_prompt
 from engine.booking_service import BookingService
+from engine.cancellation import cancellation_kind
 from engine.entity_extractor import extract_entities
 from engine.identity import extract_name
 from engine.intent_matcher import IntentMatcher
@@ -59,19 +60,6 @@ CHOICE_ALIASES = {
 
 ORDINALS = {"first": 0, "second": 1, "third": 2}
 
-# Distinguish an instruction to cancel from a question about cancellation.
-CANCELLATION_REFERENCE = re.compile(
-    r"\b(?:cancel|delete)\s+(?:(?:my|the|a|an existing)\s+)?(?:booking|reservation)\b",
-    re.IGNORECASE,
-)
-CANCELLATION_QUESTION = re.compile(
-    r"^(?:can|could|how|what|why|is|are|do|does|would|will)\b",
-    re.IGNORECASE,
-)
-CANCELLATION_NEGATION = re.compile(
-    r"\b(?:don't|do not|never|not)\s+(?:want to\s+)?(?:cancel|delete)\b",
-    re.IGNORECASE,
-)
 
 
 @dataclass(frozen=True)
@@ -164,6 +152,78 @@ class DialogueManager:
             action="reprompt",
         )
 
+
+    def _question_prompt(self, question: PendingQuestion) -> str:
+        """Repeat the question that is currently waiting for an answer."""
+        if question.kind == "choice":
+            return self._choice_prompt(question)
+        return pending_prompt(question)
+
+    def _name_turn(
+        self, message: str, question: PendingQuestion | None = None,
+        *, confirming: bool = False,
+    ) -> DialogueTurn | None:
+        """Remember a name without losing an unfinished conversation."""
+        name = extract_name(message)
+        if not name:
+            return None
+        self.session.name = name
+
+        if question is None:
+            response = f"Nice to meet you, {name}!"
+        elif confirming:
+            response = (
+                f"Thanks, {name}. Your draft is unchanged. "
+                + pending_prompt(question)
+            )
+        else:
+            response = f"Nice to meet you, {name}! {self._question_prompt(question)}"
+
+        return DialogueTurn(
+            response=response,
+            interpretation=Interpretation(text=message, kind="name", name=name),
+            action="set_name",
+        )
+
+    def _qa_turn(
+        self, message: str, question: PendingQuestion | None = None,
+    ) -> DialogueTurn | None:
+        """Answer a dataset question and preserve any active question."""
+        answer = self.qa_retriever.search(message)
+        if answer is None:
+            return None
+        reminder = (
+            "\n" + self._question_prompt(question)
+            if question is not None else ""
+        )
+        return DialogueTurn(
+            response=answer.answer + reminder,
+            interpretation=Interpretation(
+                text=message, kind="qa", score=answer.score, answer=answer.answer,
+            ),
+            action="qa_answer",
+        )
+
+    def _detour_turn(
+        self, message: str, question: PendingQuestion,
+        *, excluded_intents: tuple[str, ...] | set[str],
+    ) -> DialogueTurn | None:
+        """Respond to a separate request, then return to the active question."""
+        result = self.matcher.predict(message)
+        if result.status == "unknown":
+            return self._qa_turn(message, question)
+        if result.status == "matched" and result.intent not in excluded_intents:
+            reply = respond(
+                result.intent, message, self.session.name,
+                response_key=result.response_key,
+            )
+            return DialogueTurn(
+                response=reply + "\n" + self._question_prompt(question),
+                interpretation=Interpretation.from_intent_result(message, result),
+                action="intent_response",
+            )
+        return None
+
     def _start_booking(self, message: str, *, resolved_choice: bool = False) -> DialogueTurn:
         """Open a draft and begin collecting missing booking details."""
         self.session.frame = BookingFrame()
@@ -177,37 +237,18 @@ class DialogueManager:
         )
 
     def _handle_booking_slot(self, message: str, question: PendingQuestion) -> DialogueTurn:
-        """Use the extraction engine before intent matching while collecting."""
-        provided_name = extract_name(message)
-        if provided_name:
-            self.session.name = provided_name
-            return DialogueTurn(
-                response=f"Nice to meet you, {provided_name}! {pending_prompt(question)}",
-                interpretation=Interpretation(text=message, kind="name", name=provided_name),
-                action="set_name",
-            )
+        """Use extraction first, then allow existing question detours."""
+        name_turn = self._name_turn(message, question)
+        if name_turn is not None:
+            return name_turn
+
         extraction = extract_entities(message, now=self.clock())
         if not extraction.entities and message.endswith("?") and len(message.split()) >= 3:
-            prediction = self.matcher.predict(message)
-            if prediction.status == "unknown":
-                qa = self.qa_retriever.search(message)
-                if qa is not None:
-                    return DialogueTurn(
-                        response=f"{qa.answer}\n{pending_prompt(question)}",
-                        interpretation=Interpretation(
-                            text=message, kind="qa", score=qa.score, answer=qa.answer,
-                        ),
-                        action="qa_answer",
-                    )
-            elif prediction.status == "matched" and prediction.intent not in {"BOOK", "GOODBYE"}:
-                return DialogueTurn(
-                    response=(
-                        f"{respond(prediction.intent, message, self.session.name, response_key=prediction.response_key)}\n"
-                        f"{pending_prompt(question)}"
-                    ),
-                    interpretation=Interpretation.from_intent_result(message, prediction),
-                    action="intent_response",
-                )
+            detour = self._detour_turn(
+                message, question, excluded_intents={"BOOK", "GOODBYE"},
+            )
+            if detour is not None:
+                return detour
         update = collect_details(self.session, message, now=self.clock())
         return DialogueTurn(
             response=update.response,
@@ -340,19 +381,10 @@ class DialogueManager:
                     action="select_alternative",
                 )
 
-        # Allow the user to supply their name without accidentally treating
-        # that utterance as a booking confirmation.
-        provided_name = extract_name(message)
-        if provided_name:
-            self.session.name = provided_name
-            return DialogueTurn(
-                response=(
-                    f"Thanks, {provided_name}. Your draft is unchanged. "
-                    + pending_prompt(question)
-                ),
-                interpretation=Interpretation(text=message, kind="name", name=provided_name),
-                action="set_name",
-            )
+        # Saying a name cannot confirm a booking.
+        name_turn = self._name_turn(message, question, confirming=True)
+        if name_turn is not None:
+            return name_turn
 
         # Any message with booking details (including "yes but 8pm") is a
         # correction, not consent. Slot collection validates it again.
@@ -413,11 +445,7 @@ class DialogueManager:
                 )
 
                 if previous is not None:
-                    response += "\n" + (
-                        self._choice_prompt(previous)
-                        if previous.kind == "choice"
-                        else pending_prompt(previous)
-                    )
+                    response += "\n" + self._question_prompt(previous)
 
                 return DialogueTurn(
                     response=response,
@@ -431,38 +459,28 @@ class DialogueManager:
 
             return self._reprompt(message, question)
 
-        # Cancellation questions are information requests, not task switches.
-        # Do not mutate or suspend the active booking question.
-        if self.session.frame is not None and CANCELLATION_REFERENCE.search(message):
-            if CANCELLATION_NEGATION.search(message):
-                return DialogueTurn(
-                    response=(
-                        "Okay, I won't cancel anything. "
-                        + (self._choice_prompt(question) if question.kind == "choice"
-                           else pending_prompt(question))
-                    ),
-                    interpretation=Interpretation(text=message, kind="intent"),
-                    action="intent_response",
-                )
-            if CANCELLATION_QUESTION.match(message) or message.endswith("?"):
-                answer = (
-                    "Cancelling an existing booking is not available yet. "
-                    "No reservation has been changed."
-                )
-                return DialogueTurn(
-                    response=answer + "\n" + (
-                        self._choice_prompt(question) if question.kind == "choice"
-                        else pending_prompt(question)
-                    ),
-                    interpretation=Interpretation(
-                        text=message, kind="qa", answer=answer,
-                    ),
-                    action="qa_answer",
-                )
-
-        # An explicit cancellation request during an unfinished booking may
-        # mean abandoning the draft or cancelling a saved reservation.
-        if self.session.frame is not None and CANCELLATION_REFERENCE.search(message):
+        # Only direct cancellation requests may interrupt the active draft.
+        cancellation = (
+            cancellation_kind(message)
+            if self.session.frame is not None else None
+        )
+        if cancellation == "negated":
+            return DialogueTurn(
+                response="Okay, I won't cancel anything. " + self._question_prompt(question),
+                interpretation=Interpretation(text=message, kind="intent"),
+                action="intent_response",
+            )
+        if cancellation == "question":
+            answer = (
+                "Cancelling an existing booking is not available yet. "
+                "No reservation has been changed."
+            )
+            return DialogueTurn(
+                response=answer + "\n" + self._question_prompt(question),
+                interpretation=Interpretation(text=message, kind="qa", answer=answer),
+                action="qa_answer",
+            )
+        if cancellation == "request":
             self.session.suspended_question = question
             self.session.pending_question = PendingQuestion(
                 kind="choice",
@@ -476,9 +494,7 @@ class DialogueManager:
                     "No reservation has been changed."
                 ),
                 interpretation=Interpretation(
-                    text=message,
-                    kind="intent",
-                    intent="CANCEL_BOOKING",
+                    text=message, kind="intent", intent="CANCEL_BOOKING",
                 ),
                 action="clarify_task_switch",
             )
@@ -509,37 +525,15 @@ class DialogueManager:
         if CONTEXT_REFERENCE.fullmatch(message.casefold().strip(" .!?")):
             return self._reprompt(message, question)
 
-        provided_name = extract_name(message)
-        if provided_name:
-            self.session.name = provided_name
-            return DialogueTurn(
-                response=f"Nice to meet you, {provided_name}! {self._choice_prompt(question)}",
-                interpretation=Interpretation(text=message, kind="name", name=provided_name),
-                action="set_name",
-            )
+        name_turn = self._name_turn(message, question)
+        if name_turn is not None:
+            return name_turn
 
-        result = self.matcher.predict(message)
-        if result.status == "unknown":
-            qa_result = self.qa_retriever.search(message)
-            if qa_result is not None:
-                return DialogueTurn(
-                    response=f"{qa_result.answer}\n{self._choice_prompt(question)}",
-                    interpretation=Interpretation(
-                        text=message, kind="qa", score=qa_result.score,
-                        answer=qa_result.answer,
-                    ),
-                    action="qa_answer",
-                )
-
-        if result.status == "matched" and result.intent not in question.expected:
-            return DialogueTurn(
-                response=(
-                    f"{respond(result.intent, message, self.session.name, response_key=result.response_key)}\n"
-                    f"{self._choice_prompt(question)}"
-                ),
-                interpretation=Interpretation.from_intent_result(message, result),
-                action="intent_response",
-            )
+        detour = self._detour_turn(
+            message, question, excluded_intents=question.expected,
+        )
+        if detour is not None:
+            return detour
 
         return self._reprompt(message, question)
 
@@ -588,10 +582,7 @@ class DialogueManager:
             answer = respond("HELP", message, self.session.name)
             if self.session.pending_question is not None:
                 question = self.session.pending_question
-                answer += "\n" + (
-                    self._choice_prompt(question) if question.kind == "choice"
-                    else pending_prompt(question)
-                )
+                answer += "\n" + self._question_prompt(question)
             return DialogueTurn(
                 response=answer,
                 interpretation=Interpretation(text=message, kind="intent", intent="HELP"),
@@ -601,14 +592,9 @@ class DialogueManager:
         if self.session.pending_question is not None:
             return self._handle_pending(message)
 
-        provided_name = extract_name(message)
-        if provided_name:
-            self.session.name = provided_name
-            return DialogueTurn(
-                response=f"Nice to meet you, {provided_name}!",
-                interpretation=Interpretation(text=message, kind="name", name=provided_name),
-                action="set_name",
-            )
+        name_turn = self._name_turn(message)
+        if name_turn is not None:
+            return name_turn
 
         if CONTEXT_REFERENCE.fullmatch(command):
             return DialogueTurn(
@@ -628,16 +614,9 @@ class DialogueManager:
         interpretation = Interpretation.from_intent_result(message, result)
 
         if result.status == "unknown":
-            qa_result = self.qa_retriever.search(message)
-            if qa_result is not None:
-                return DialogueTurn(
-                    response=qa_result.answer,
-                    interpretation=Interpretation(
-                        text=message, kind="qa",
-                        score=qa_result.score, answer=qa_result.answer,
-                    ),
-                    action="qa_answer",
-                )
+            qa_turn = self._qa_turn(message)
+            if qa_turn is not None:
+                return qa_turn
             return DialogueTurn(
                 response="Sorry, I couldn't find an answer. Try asking for help.",
                 interpretation=interpretation,
