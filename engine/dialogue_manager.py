@@ -682,8 +682,17 @@ class DialogueManager:
                 action="fallback",
             )
 
-        if command in REPEAT_PHRASES and self.session.last_confirmed_sport:
-            return self._start_booking(message)
+        if command in REPEAT_PHRASES:
+            if self.session.last_confirmed_sport:
+                return self._start_booking(message)
+            return DialogueTurn(
+                response=(
+                    "I don't have a confirmed booking to repeat yet. "
+                    "Say 'book a court' to start a new booking."
+                ),
+                interpretation=Interpretation(text=message, kind="unknown"),
+                action="fallback",
+            )
 
         # Explicit booking requests have priority over similarity-based intent
         # ambiguity. Do not mistake a complete court request for a new choice.
