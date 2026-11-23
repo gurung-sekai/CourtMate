@@ -183,5 +183,95 @@ class TestBookingConfirmation(unittest.TestCase):
         self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
 
 
+    def occupy_requested_courts(self):
+        """Fill B1 and B2 while leaving other times free."""
+        self.start()
+        self.service.create_booking("Beth", self.bot.session.frame)
+        self.service.create_booking("Chris", self.bot.session.frame)
+
+    def test_unavailable_booking_offers_reachable_choices(self):
+        self.occupy_requested_courts()
+        turn = self.bot.process("yes")
+        self.assertEqual(turn.action, "booking_unavailable")
+        self.assertIn("1. 19:00", turn.response)
+        self.assertIn("2. 17:00", turn.response)
+        self.assertEqual(
+            self.bot.session.frame.offered_alternatives,
+            ("19:00", "17:00", "20:00"),
+        )
+        self.assertEqual(self.service.list_bookings("Alex"), ())
+
+    def test_first_alternative_requires_new_confirmation(self):
+        self.occupy_requested_courts()
+        self.bot.process("yes")
+        turn = self.bot.process("first")
+        self.assertEqual(turn.action, "select_alternative")
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "19:00")
+        self.assertEqual(self.bot.session.frame.offered_alternatives, ())
+        self.assertIn("Reply 'yes'", turn.response)
+        self.assertEqual(self.service.list_bookings("Alex"), ())
+
+        committed = self.bot.process("yes")
+        self.assertEqual(committed.action, "confirm_booking")
+        self.assertEqual(self.service.list_bookings("Alex")[0].start_time, "19:00")
+
+    def test_second_option_selection_keeps_draft_only(self):
+        self.occupy_requested_courts()
+        self.bot.process("yes")
+        turn = self.bot.process("option 2")
+        self.assertEqual(turn.action, "select_alternative")
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "17:00")
+        self.assertEqual(self.service.list_bookings("Alex"), ())
+        self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
+
+    def test_invalid_alternative_selection_keeps_existing_offer(self):
+        self.occupy_requested_courts()
+        self.bot.process("yes")
+        original = self.bot.session.frame
+        turn = self.bot.process("option 9")
+        self.assertEqual(turn.action, "reprompt")
+        self.assertIn("from 1 to 3", turn.response)
+        self.assertIs(self.bot.session.frame, original)
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "18:00")
+        self.assertEqual(len(self.bot.session.frame.offered_alternatives), 3)
+        self.assertEqual(self.service.list_bookings("Alex"), ())
+
+    def test_direct_time_correction_discards_old_alternatives(self):
+        self.occupy_requested_courts()
+        self.bot.process("yes")
+        turn = self.bot.process("make it 8pm")
+        self.assertEqual(turn.action, "fill_slot")
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "20:00")
+        self.assertEqual(self.bot.session.frame.offered_alternatives, ())
+        self.assertEqual(self.service.list_bookings("Alex"), ())
+
+    def test_alternative_offer_disappears_after_start_over(self):
+        self.occupy_requested_courts()
+        self.bot.process("yes")
+        self.bot.process("start over")
+        self.assertIsNone(self.bot.session.frame)
+        self.assertNotEqual(self.bot.process("first").action, "select_alternative")
+        self.assertEqual(self.service.list_bookings("Alex"), ())
+
+    def test_no_free_times_prompts_for_new_date(self):
+        self.start()
+        for hour in range(8, 22, 2):
+            for owner in ("Beth", "Chris"):
+                self.service.create_booking(
+                    f"{owner}{hour}",
+                    __import__("engine.session", fromlist=["BookingFrame"]).BookingFrame(
+                        slots={
+                            "sport": "badminton", "date": "2026-11-17",
+                            "start_time": f"{hour:02d}:00", "duration": 120,
+                        }
+                    ),
+                )
+        turn = self.bot.process("yes")
+        self.assertEqual(turn.action, "booking_unavailable")
+        self.assertIn("No other times", turn.response)
+        self.assertEqual(self.bot.session.frame.offered_alternatives, ())
+        self.assertEqual(self.service.list_bookings("Alex"), ())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -64,6 +64,9 @@ def collect_details(
 
     previous = dict(frame.slots)
     result = extract_entities(text, now=now)
+    if result.entities:
+        # New booking details make any earlier suggested times out of date.
+        frame.offered_alternatives = ()
     explicit_correction = re.search(
         r"\b(?:make it|change(?: it)? to|move(?: it)? to|actually|instead|rather|yes but)\b",
         text, re.IGNORECASE,

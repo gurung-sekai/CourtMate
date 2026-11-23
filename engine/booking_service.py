@@ -150,6 +150,59 @@ class BookingService:
                 available.append(court)
         return tuple(available)
 
+    def suggest_alternative_times(
+        self,
+        sport: str,
+        day: str,
+        start_time: str,
+        duration: int,
+        *,
+        owner: str,
+        limit: int = 3,
+    ) -> tuple[str, ...]:
+        """Find nearby free start times on the same date without booking them."""
+        frame = BookingFrame(slots={
+            "sport": sport, "date": day,
+            "start_time": start_time, "duration": duration,
+        })
+        if (
+            not isinstance(owner, str) or not owner.strip()
+            or limit < 1
+            or validate_complete_booking(
+                frame, policy=self.policy, now=self.clock()
+            )
+        ):
+            return ()
+
+        opening = (
+            self.policy.opening_time.hour * 60
+            + self.policy.opening_time.minute
+        )
+        closing = (
+            self.policy.closing_time.hour * 60
+            + self.policy.closing_time.minute
+        )
+        # Every offered time must start on the hour and finish by closing.
+        first_hour = (opening + 59) // 60
+        last_hour = (closing - duration) // 60
+        nearby = []
+        for hour in range(first_hour, last_hour + 1):
+            candidate = f"{hour:02d}:00"
+            if candidate == start_time:
+                continue
+            if self.find_available(
+                sport, day, candidate, duration, owner=owner
+            ):
+                nearby.append(candidate)
+
+        requested = _minutes(start_time)
+        # Prefer the closest time; offer a later time first if equally close.
+        nearby.sort(key=lambda candidate: (
+            abs(_minutes(candidate) - requested),
+            _minutes(candidate) < requested,
+        ))
+        return tuple(nearby[:limit])
+
     def create_booking(self, owner: str, frame: BookingFrame) -> BookingResult:
         """Revalidate and reserve exactly one court, or make no changes.
 

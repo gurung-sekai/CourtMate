@@ -207,5 +207,69 @@ class TestBookingService(unittest.TestCase):
         self.assertEqual(len(self.service.list_bookings("Alex")), 1)
 
 
+    def test_alternative_times_offer_nearest_free_hours(self):
+        self.service.create_booking("Alex", draft())
+        self.service.create_booking("Beth", draft())
+        offered = self.service.suggest_alternative_times(
+            "badminton", "2026-11-17", "18:00", 60, owner="Chris"
+        )
+        self.assertEqual(offered, ("19:00", "17:00", "20:00"))
+        self.assertEqual(self.service.list_bookings("Chris"), ())
+
+    def test_alternative_times_avoid_owner_overlaps(self):
+        self.service.create_booking("Alex", draft(duration=120))
+        offered = self.service.suggest_alternative_times(
+            "tennis", "2026-11-17", "19:00", 60, owner="Alex"
+        )
+        self.assertNotIn("18:00", offered)
+        self.assertNotIn("19:00", offered)
+        self.assertIn("20:00", offered)
+        self.assertEqual(len(self.service.list_bookings("Alex")), 1)
+
+    def test_alternatives_for_late_booking_include_earlier_hours(self):
+        self.service.create_booking("Alex", draft(start="21:00"))
+        self.service.create_booking("Beth", draft(start="21:00"))
+        offered = self.service.suggest_alternative_times(
+            "badminton", "2026-11-17", "21:00", 60, owner="Chris"
+        )
+        self.assertEqual(offered, ("20:00", "19:00", "18:00"))
+
+    def test_alternatives_respect_two_hour_closing_time(self):
+        self.service.create_booking("Alex", draft(start="20:00", duration=120))
+        self.service.create_booking("Beth", draft(start="20:00", duration=120))
+        offered = self.service.suggest_alternative_times(
+            "badminton", "2026-11-17", "20:00", 120, owner="Chris"
+        )
+        self.assertNotIn("21:00", offered)
+        self.assertEqual(offered[0], "19:00")
+
+    def test_no_alternatives_when_both_courts_are_full_all_day(self):
+        for hour in range(8, 22, 2):
+            for name in ("Alex", "Beth"):
+                result = self.service.create_booking(
+                    f"{name}{hour}",
+                    draft(start=f"{hour:02d}:00", duration=120),
+                )
+                self.assertTrue(result.success)
+
+        offered = self.service.suggest_alternative_times(
+            "badminton", "2026-11-17", "18:00", 60, owner="Chris"
+        )
+        self.assertEqual(offered, ())
+
+    def test_alternative_request_is_read_only_and_validated(self):
+        before = self.service.list_bookings("Alex")
+        self.assertEqual(self.service.suggest_alternative_times(
+            "badminton", "2026-11-15", "18:00", 60, owner="Alex"
+        ), ())
+        self.assertEqual(self.service.suggest_alternative_times(
+            "badminton", "2026-11-17", "22:00", 60, owner="Alex"
+        ), ())
+        self.assertEqual(self.service.suggest_alternative_times(
+            "badminton", "2026-11-17", "18:00", 60, owner=""
+        ), ())
+        self.assertEqual(self.service.list_bookings("Alex"), before)
+
+
 if __name__ == "__main__":
     unittest.main()

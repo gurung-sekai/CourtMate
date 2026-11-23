@@ -18,6 +18,8 @@ class BookingFrame:
     """Store information collected for a booking transaction."""
 
     task: str = "BOOK"
+    # Available times offered after a booking conflict.
+    offered_alternatives: tuple[str, ...] = ()
     slots: dict[str, str | int | None] = field(
         default_factory=lambda: {
             "sport": None,

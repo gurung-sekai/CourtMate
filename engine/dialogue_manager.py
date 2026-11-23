@@ -275,17 +275,70 @@ class DialogueManager:
                     action="booking_invalid",
                 )
 
-            # Occupied courts or owner conflicts must leave the draft intact.
-            # The user can correct its time before attempting confirmation again.
+            # A conflict must not change or save the draft automatically.
+            # Offer up to three free times that the user can choose from.
+            slots = frame.slots
+            alternatives = self.booking_service.suggest_alternative_times(
+                slots["sport"], slots["date"], slots["start_time"],
+                slots["duration"], owner=self.session.name,
+            )
+            frame.offered_alternatives = alternatives
+            if alternatives:
+                choices = ", ".join(
+                    f"{index}. {time}"
+                    for index, time in enumerate(alternatives, start=1)
+                )
+                guidance = (
+                    f" Available times on the same date are {choices}. "
+                    "Reply 'first', 'second', or 'third' to change the draft. "
+                    "You will still need to confirm with 'yes'."
+                )
+            else:
+                guidance = (
+                    " No other times are available on that date. "
+                    "Please choose a different date or time."
+                )
             return DialogueTurn(
                 response=(
-                    result.message
-                    + " Your draft is unchanged; propose another time, "
-                    "or type 'start over' to discard it."
+                    result.message + guidance
+                    + " No new reservation has been made. "
+                    "Type 'start over' to discard this draft."
                 ),
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                 action="booking_unavailable",
             )
+
+        # Numbered choices refer only to times we offered for this draft.
+        frame = self.session.frame
+        if frame is not None and frame.offered_alternatives:
+            selection = None
+            numeric = re.fullmatch(r"(?:option\s+)?([1-9])", command)
+            if numeric:
+                selection = int(numeric.group(1)) - 1
+            elif command in ORDINALS:
+                selection = ORDINALS[command]
+
+            if selection is not None:
+                if selection >= len(frame.offered_alternatives):
+                    return DialogueTurn(
+                        response=(
+                            f"Please choose a number from 1 to "
+                            f"{len(frame.offered_alternatives)}, "
+                            "or give another booking time. No booking was made."
+                        ),
+                        interpretation=Interpretation(text=message, kind="unknown"),
+                        action="reprompt",
+                    )
+                chosen_time = frame.offered_alternatives[selection]
+                # This updates the draft, but does not reserve a court.
+                update = collect_details(
+                    self.session, f"change to {chosen_time}", now=self.clock()
+                )
+                return DialogueTurn(
+                    response=f"Option {selection + 1} is {chosen_time}. {update.response}",
+                    interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                    action="select_alternative",
+                )
 
         # Allow the user to supply their name without accidentally treating
         # that utterance as a booking confirmation.

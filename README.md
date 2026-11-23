@@ -2,7 +2,7 @@
 
 CourtMate is a Python command-line prototype for a **fictional university sports court booking assistant**, developed as practice for COMP3074 Human–AI Interaction at the University of Nottingham.
 
-## Current status (Phase 4.4C: explicit booking confirmation)
+## Current status (Phase 4.4D: availability alternatives and recovery)
 
 Implemented:
 - A custom unigram/bigram TF-IDF vectoriser, cosine similarity search, and similarity-based intent recognition.
@@ -25,9 +25,11 @@ Implemented:
 - Explicit confirmation: a draft is only committed by the exact answer `yes`, after the user has supplied a name.
 - Conditional confirmations such as `yes but 8pm` revise the draft, never create a booking; `no` discards it.
 - Court availability and policy are checked again when confirming, with context-preserving recovery prompts.
+- When a requested slot is occupied, the chatbot suggests up to three valid times on the same date.
+- Choosing 'first', 'second', or 'option 2' updates only the draft; an explicit 'yes' is still required.
 - Unit tests and scenario-based regression tests.
 
-**Current limitation:** The CLI can create an **in-memory reservation** after an explicit `yes` and a session name, but the reservation disappears when CourtMate closes. Database persistence, interactive alternative-time suggestions, view/modify/cancel transactions and usability evaluation are not implemented yet. Names are not authenticated; this educational prototype is not a secure real-world booking service.
+**Current limitation:** The CLI can create an **in-memory reservation** after an explicit `yes` and a session name, but the reservation disappears when CourtMate closes. Database persistence, view/modify/cancel transactions and usability evaluation are not implemented yet. Names are not authenticated; this educational prototype is not a secure real-world booking service.
 
 ### In-memory service (developer/testing interface)
 
@@ -66,7 +68,7 @@ CourtMate uses only the Python standard library for UK civil time and BST transi
 python main.py
 ```
 
-Try `hello`, `my name is Alex`, `what is my name?`, `what are stocks and bonds?`, `help`, and `exit`.
+Try `hello`, `my name is Alex`, `book badminton tomorrow at 6pm for an hour`, `yes`, `help`, and `exit`. If both courts are occupied, CourtMate offers up to three times on the same day. Choose a numbered option and confirm the updated draft with `yes`.
 
 Optional development-only conversation logging:
 
@@ -109,7 +111,7 @@ print(result.values)
 #  'start_time': '18:00', 'duration': 150}
 ```
 
-Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and durations use integer minutes. Extraction is separate from business rules: supported sports, the 14-day booking window, and start-time opening hours are checked during draft collection. Duration and closing-time rules are live during draft collection. Conflict handling and actual reservation transactions are not implemented yet. The ambiguous expression `from 6 to 8pm` is deliberately not silently interpreted as a start time; users must clarify.
+Date strings use ISO `YYYY-MM-DD`, time strings use 24-hour `HH:MM`, and durations use integer minutes. Extraction is separate from business rules: supported sports, the 14-day booking window, and start-time opening hours are checked during draft collection. Duration and closing-time rules are live during draft collection. Conflict handling and in-memory reservation transactions are implemented; persistent storage is not. The ambiguous expression `from 6 to 8pm` is deliberately not silently interpreted as a start time; users must clarify.
 
 ## Structure
 
