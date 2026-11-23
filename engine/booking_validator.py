@@ -7,6 +7,7 @@ from datetime import date, datetime, time
 from engine.uk_clock import to_uk_time
 
 from engine.session import BookingFrame
+from engine.booking_nlg import readable_time
 
 
 @dataclass(frozen=True)
@@ -196,8 +197,8 @@ def validate_start_time(
                 code="outside_opening_hours",
                 message=(
                     "The centre is open from "
-                    f"{policy.opening_time.strftime('%H:%M')} to "
-                    f"{policy.closing_time.strftime('%H:%M')}. "
+                    f"{readable_time(policy.opening_time.strftime('%H:%M'))}–"
+                    f"{readable_time(policy.closing_time.strftime('%H:%M'))}. "
                     "Bookings must finish by closing time."
                 )
             ),
@@ -226,7 +227,7 @@ def validate_start_time(
             ValidationIssue(
                 field="start_time",
                 code="not_on_the_hour",
-                message="Bookings must start on the hour (for example, 19:00).",
+                message="Bookings must start on the hour (for example, 7pm).",
             ),
         )
 
@@ -269,7 +270,7 @@ def validate_duration(
         suggestion = f"{latest_start // 60:02d}:{latest_start % 60:02d}"
         return (ValidationIssue(
             "start_time", "booking_exceeds_closing",
-            f"A {value // 60}-hour booking must start by {suggestion} "
+            f"A {value // 60}-hour booking must start by {readable_time(suggestion)} "
             "to finish before the centre closes.",
         ),)
     return ()
