@@ -16,6 +16,7 @@ from engine.booking_validator import (
     validate_complete_booking,
 )
 from engine.session import BookingFrame
+from engine.booking_nlg import booking_summary
 
 
 # Phase 0's fictional sports centre: two courts for each sport.
@@ -266,8 +267,7 @@ class BookingService:
             status="created",
             message=(
                 f"Court {booking.court_id} has been reserved for "
-                f"{booking.sport} on {booking.date} at "
-                f"{booking.start_time} for {booking.duration} minutes. "
+                f"{booking_summary(slots)}. "
                 f"Booking reference: {booking.booking_id}."
             ),
             booking=booking,

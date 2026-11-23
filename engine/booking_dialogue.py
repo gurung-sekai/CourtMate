@@ -13,6 +13,7 @@ from engine.booking_validator import (
 )
 from engine.uk_clock import to_uk_time
 from engine.entity_extractor import extract_entities
+from engine.booking_nlg import booking_summary, understood_details
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
 
@@ -175,10 +176,7 @@ def collect_details(
         session.pending_question = PendingQuestion(
             kind="confirm", expected="BOOK", on_resolve="confirm_booking",
         )
-        summary = (
-            f"{frame.slots['sport']} on {frame.slots['date']} "
-            f"at {frame.slots['start_time']} for {frame.slots['duration']} minutes"
-        )
+        summary = booking_summary(frame.slots)
         return BookingUpdate(
             response=(
                 f"I've recorded the following draft: {summary}. "
@@ -224,6 +222,15 @@ def collect_details(
             notice = "I couldn't use that value. "
     if prior.attempts >= 3:
         notice += "You can type 'start over' to abandon the draft. "
+
+    # Repeat collected facts as implicit confirmation, and show progress.
+    if changed:
+        known = understood_details(frame.slots)
+        if known:
+            notice += f"Got it: {known}. "
+    remaining = sum(frame.slots[key] is None for key in SLOT_ORDER)
+    if changed and remaining == 1:
+        notice += "One more detail: "
 
     return BookingUpdate(
         response=f"{notice}{SLOT_PROMPTS[missing]}",

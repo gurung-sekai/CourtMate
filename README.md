@@ -51,6 +51,13 @@ print(result.status, result.message)
 The service accepts only valid booking slots at the time of the call. It uses a simple Python list and deterministic first-free allocation. The CLI now calls the service only after an explicit confirmation; this code snippet demonstrates the service directly.
 
 
+## Phase 4.5B conversational design
+
+Natural-language booking summaries and implicit confirmation use standard
+Python templates from Lab 3. Further recovery, contextual help and repair
+improvements are being implemented separately. The design follows the
+Conversational Design Lab and Lecture 17.
+
 ## Dialogue routing
 
 Phase 4.5A shares name, QA and off-task routing across conversation states.

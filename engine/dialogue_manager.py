@@ -298,7 +298,10 @@ class DialogueManager:
                 self.session.pending_question = None
                 self.session.suspended_question = None
                 return DialogueTurn(
-                    response=result.message + " To book another court, say 'book a court'.",
+                    response=(
+                        f"{self.session.name}, {result.message} "
+                        "To book another court, say 'book a court'."
+                    ),
                     interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                     action="confirm_booking",
                 )
