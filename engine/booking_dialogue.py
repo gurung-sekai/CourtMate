@@ -12,7 +12,7 @@ from engine.booking_validator import (
     DEFAULT_BOOKING_POLICY, validate_date, validate_duration, validate_start_time,
 )
 from engine.uk_clock import to_uk_time
-from engine.entity_extractor import extract_entities, time_period
+from engine.entity_extractor import ExtractionResult, extract_entities, time_period
 from engine.booking_nlg import booking_summary, understood_details, readable_time, readable_date
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
@@ -62,6 +62,98 @@ def pending_prompt(question: PendingQuestion, period: str | None = None) -> str:
             "Say 'discard draft' to stop without booking."
         )
     raise ValueError("Choice questions are handled by the dialogue manager.")
+
+
+def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionResult, text: str, *,
+                 now: datetime, correcting: bool, spoken_period: str | None,
+                 rejected_past: bool) -> None:
+    """Merge extracted slot values without committing an ambiguous correction."""
+    # Fill duration before time so duration may disambiguate "at 9".
+    for slot in ("sport", "date", "duration", "start_time"):
+        matches = [entity for entity in result.entities if entity.slot == slot]
+        if slot == "date" and rejected_past:
+            continue
+        if len(matches) != 1:
+            if matches and correcting:
+                frame.slots[slot] = None
+            continue
+        entity = matches[0]
+        value = entity.value if entity.status == "resolved" else None
+
+        # Use booking policy to remove impossible AM/PM interpretations.
+        # Only make the choice when exactly one candidate is bookable.
+        if slot == "start_time" and entity.status == "ambiguous" and entity.candidates:
+            candidate_date = frame.slots["date"]
+            if isinstance(candidate_date, str):
+                day = date.fromisoformat(candidate_date)
+            else:
+                day = to_uk_time(now).date() + timedelta(days=1)
+            allowed = [
+                candidate for candidate in entity.candidates
+                if isinstance(candidate, str)
+                and not validate_start_time(candidate, booking_date=day,
+                                            now=now, policy=BOOKING_POLICY)
+                and not (
+                    isinstance(frame.slots["duration"], int)
+                    and validate_duration(frame.slots["duration"],
+                                          start_time=candidate, policy=BOOKING_POLICY)
+                )
+            ]
+            if len(allowed) == 1:
+                value = allowed[0]
+
+        if value is None:
+            if correcting or (slot == "start_time" and spoken_period):
+                frame.slots[slot] = None
+            continue
+        before = text[max(0, entity.span[0] - 15):entity.span[0]]
+        if re.search(r"\b(?:not|no|instead of)\s*$", before, re.IGNORECASE):
+            continue
+        frame.slots[slot] = value
+        if slot == session.required_repair:
+            session.required_repair = None
+
+
+
+def _validate_slots(frame: BookingFrame, now: datetime) -> str:
+    """Clear invalid slot values and return the first actionable policy explanation."""
+    # Enforce basic booking rules before presenting a draft for confirmation.
+    # The booking service checks these rules and court availability again on 'yes'.
+    policy = BOOKING_POLICY
+    validation_notice = ""
+    date_value = frame.slots["date"]
+    if date_value is not None:
+        date_issues = validate_date(
+            date_value, today=to_uk_time(now).date(), policy=policy
+        )
+        if date_issues:
+            validation_notice = date_issues[0].message + " "
+            frame.slots["date"] = None
+
+    time_value = frame.slots["start_time"]
+    date_value = frame.slots["date"]
+    if time_value is not None and isinstance(date_value, str):
+        time_issues = validate_start_time(
+            time_value, booking_date=date.fromisoformat(date_value),
+            now=now, policy=policy,
+        )
+        if time_issues:
+            validation_notice = time_issues[0].message + " "
+            frame.slots["start_time"] = None
+
+    duration_value = frame.slots["duration"]
+    if duration_value is not None:
+        duration_issues = validate_duration(
+            duration_value, start_time=frame.slots["start_time"],
+            policy=policy,
+        )
+        if duration_issues:
+            issue = duration_issues[0]
+            if not validation_notice:
+                validation_notice = issue.message + " "
+            frame.slots[issue.field] = None
+
+    return validation_notice
 
 
 def collect_details(
@@ -116,86 +208,9 @@ def collect_details(
         if short_answer in {"1", "one", "2", "two"}:
             frame.slots["duration"] = 60 if short_answer in {"1", "one"} else 120
 
-    # Fill duration before time so duration may disambiguate "at 9".
-    for slot in ("sport", "date", "duration", "start_time"):
-        matches = [entity for entity in result.entities if entity.slot == slot]
-        if slot == "date" and rejected_past:
-            continue
-        if len(matches) != 1:
-            if matches and correcting:
-                frame.slots[slot] = None
-            continue
-        entity = matches[0]
-        value = entity.value if entity.status == "resolved" else None
-
-        # Use booking policy to remove impossible AM/PM interpretations.
-        # Only make the choice when exactly one candidate is bookable.
-        if slot == "start_time" and entity.status == "ambiguous" and entity.candidates:
-            candidate_date = frame.slots["date"]
-            if isinstance(candidate_date, str):
-                day = date.fromisoformat(candidate_date)
-            else:
-                day = to_uk_time(now).date() + timedelta(days=1)
-            allowed = [
-                candidate for candidate in entity.candidates
-                if isinstance(candidate, str)
-                and not validate_start_time(candidate, booking_date=day,
-                                            now=now, policy=BOOKING_POLICY)
-                and not (
-                    isinstance(frame.slots["duration"], int)
-                    and validate_duration(frame.slots["duration"],
-                                          start_time=candidate, policy=BOOKING_POLICY)
-                )
-            ]
-            if len(allowed) == 1:
-                value = allowed[0]
-
-        if value is None:
-            if correcting or (slot == "start_time" and spoken_period):
-                frame.slots[slot] = None
-            continue
-        before = text[max(0, entity.span[0] - 15):entity.span[0]]
-        if re.search(r"\b(?:not|no|instead of)\s*$", before, re.IGNORECASE):
-            continue
-        frame.slots[slot] = value
-        if slot == session.required_repair:
-            session.required_repair = None
-
-    # Enforce basic booking rules before presenting a draft for confirmation.
-    # The booking service checks these rules and court availability again on 'yes'.
-    policy = BOOKING_POLICY
-    validation_notice = ""
-    date_value = frame.slots["date"]
-    if date_value is not None:
-        date_issues = validate_date(
-            date_value, today=to_uk_time(now).date(), policy=policy
-        )
-        if date_issues:
-            validation_notice = date_issues[0].message + " "
-            frame.slots["date"] = None
-
-    time_value = frame.slots["start_time"]
-    date_value = frame.slots["date"]
-    if time_value is not None and isinstance(date_value, str):
-        time_issues = validate_start_time(
-            time_value, booking_date=date.fromisoformat(date_value),
-            now=now, policy=policy,
-        )
-        if time_issues:
-            validation_notice = time_issues[0].message + " "
-            frame.slots["start_time"] = None
-
-    duration_value = frame.slots["duration"]
-    if duration_value is not None:
-        duration_issues = validate_duration(
-            duration_value, start_time=frame.slots["start_time"],
-            policy=policy,
-        )
-        if duration_issues:
-            issue = duration_issues[0]
-            if not validation_notice:
-                validation_notice = issue.message + " "
-            frame.slots[issue.field] = None
+    _merge_slots(session, frame, result, text, now=now, correcting=correcting,
+                 spoken_period=spoken_period, rejected_past=rejected_past)
+    validation_notice = _validate_slots(frame, now)
 
     if frame.slots["start_time"] is not None:
         frame.time_period = None

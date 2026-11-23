@@ -7,8 +7,8 @@ from datetime import datetime
 from datetime import timezone
 from engine.uk_clock import to_uk_time
 
-from engine.booking_dialogue import collect_details, pending_prompt
-from engine.booking_nlg import readable_time, readable_duration
+from engine.booking_dialogue import BookingUpdate, collect_details, pending_prompt
+from engine.booking_nlg import readable_time, readable_duration, booking_summary, readable_date
 from engine.booking_service import BookingService
 from engine.cancellation import cancellation_kind
 from engine.entity_extractor import extract_entities
@@ -221,6 +221,14 @@ class DialogueManager:
         if result.status == "unknown":
             return self._qa_turn(message, question)
         if result.status == "matched" and result.intent not in excluded_intents:
+            if result.intent == "VIEW_BOOKINGS":
+                return self._view_bookings(message, question)
+            if result.intent == "AVAILABILITY" and self.session.frame is not None:
+                return DialogueTurn(
+                    response="I can check another slot after you finish or discard this draft. " + self._question_prompt(question),
+                    interpretation=Interpretation.from_intent_result(message, result),
+                    action="intent_response",
+                )
             reply = respond(
                 result.intent, message, self.session.name,
                 response_key=result.response_key,
@@ -240,14 +248,97 @@ class DialogueManager:
             )
         return None
 
-    def _start_booking(self, message: str, *, resolved_choice: bool = False) -> DialogueTurn:
+    def _view_bookings(self, message: str, question: PendingQuestion | None = None) -> DialogueTurn:
+        """Read session-owned records only; a name change cannot expose other sessions."""
+        records = self.booking_service.bookings_by_reference(self.session.confirmed_booking_ids)
+        if not records:
+            answer = "You haven't confirmed any bookings in this conversation."
+        else:
+            lines = [
+                f"{record.booking_id}: {record.sport}, {readable_date(record.date)} at "
+                f"{readable_time(record.start_time)} for {readable_duration(record.duration)} "
+                f"(court {record.court_id})"
+                for record in records
+            ]
+            answer = "Your bookings in this conversation:\n" + "\n".join(lines)
+        if question is not None:
+            answer += "\n" + self._question_prompt(question)
+        return DialogueTurn(
+            response=answer,
+            interpretation=Interpretation(text=message, kind="intent", intent="VIEW_BOOKINGS"),
+            action="intent_response",
+        )
+
+    @staticmethod
+    def _is_availability_request(message: str) -> bool:
+        """Recognise an explicit availability question before booking imperatives."""
+        return bool(
+            re.search(r"\b(?:available|availability|free|vacant)\b", message, re.I)
+            and re.search(r"\b(?:court|courts|tennis|badminton|squash|badmington)\b", message, re.I)
+            and not re.match(r"^(?:please\s+)?(?:book|reserve)\b", message, re.I)
+        )
+
+    def _availability_update(self, update: BookingUpdate) -> BookingUpdate:
+        """Check inventory without creating a reservation; offer booking separately."""
+        frame = self.session.frame
+        if frame is None or frame.task != "AVAILABILITY":
+            return update
+        slots = frame.slots
+        sport, day, start, duration = (slots[key] for key in ("sport", "date", "start_time", "duration"))
+        if self.session.phase != DialoguePhase.AWAITING_CONFIRMATION:
+            if (self.session.pending_question and self.session.pending_question.expected == "duration"
+                    and sport and day and start and duration is None):
+                options = [
+                    readable_duration(length) for length in (60, 120)
+                    if self.booking_service.find_available(sport, day, start, length, owner=self.session.name)
+                ]
+                answer = (
+                    f"Available for {' or '.join(options)} at {readable_time(start)}. "
+                    if options else "No court is available for either supported duration at that time. "
+                )
+                if not options:
+                    frame.slots["start_time"] = None
+                    self.session.pending_question = PendingQuestion("slot", "start_time", "fill_slot")
+                    return BookingUpdate(answer + "Which other time would you like to check?", "booking_unavailable")
+                return BookingUpdate(answer + "How long would you like to check: 1 or 2 hours?", update.action)
+            return update
+        available = self.booking_service.find_available(
+            sport, day, start, duration, owner=self.session.name,
+        )
+        if available:
+            # Only the subsequent explicit approval can create the booking.
+            frame.task = "BOOK"
+            return BookingUpdate(
+                f"Yes, a court is available for {booking_summary(slots)}. "
+                "No reservation has been made. Reply 'yes' to book, or 'discard draft' to stop.",
+                update.action,
+            )
+        alternatives = self.booking_service.suggest_alternative_times(
+            sport, day, start, duration, owner=self.session.name,
+        )
+        frame.offered_alternatives = alternatives
+        # Do not leave a confirmable draft for a slot known to be unavailable.
+        summary = booking_summary(slots)
+        frame.slots["start_time"] = None
+        self.session.phase = DialoguePhase.COLLECTING
+        self.session.pending_question = PendingQuestion("slot", "start_time", "fill_slot")
+        options = ", ".join(readable_time(value) for value in alternatives)
+        reply = f"That slot is not available for {summary}. "
+        if options:
+            reply += f"Other available times on that date: {options}. "
+        else:
+            reply += "No other times are available on that date. You can give another date. "
+        return BookingUpdate(reply + "Which time would you like? No booking has been made.", "booking_unavailable")
+
+    def _start_booking(self, message: str, *, resolved_choice: bool = False,
+                       task: str = "BOOK") -> DialogueTurn:
         """Open a draft and begin collecting missing booking details."""
         repeat = (
             message.casefold().strip(" .!?") in REPEAT_PHRASES
             and self.session.last_confirmed_sport is not None
             and self.session.last_confirmed_duration is not None
         )
-        self.session.frame = BookingFrame()
+        self.session.frame = BookingFrame(task=task)
         self.session.required_repair = None
         if repeat:
             self.session.frame.slots["sport"] = self.session.last_confirmed_sport
@@ -255,6 +346,7 @@ class DialogueManager:
         self.session.pending_question = None
         self.session.suspended_question = None
         update = collect_details(self.session, message, now=self.clock(), initial=True)
+        update = self._availability_update(update)
         if repeat:
             person = f", {self.session.name}" if self.session.name else ""
             update = type(update)(
@@ -267,7 +359,7 @@ class DialogueManager:
             )
         return DialogueTurn(
             response=update.response,
-            interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+            interpretation=Interpretation(text=message, kind="intent", intent=task),
             action="resolve_choice" if resolved_choice else update.action,
         )
 
@@ -298,10 +390,12 @@ class DialogueManager:
                 interpretation=Interpretation(text=message, kind="unknown"),
                 action="reprompt",
             )
+        task = self.session.frame.task if self.session.frame else "BOOK"
         update = collect_details(self.session, message, now=self.clock())
+        update = self._availability_update(update)
         return DialogueTurn(
             response=update.response,
-            interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+            interpretation=Interpretation(text=message, kind="intent", intent=task),
             action=update.action,
         )
 
@@ -343,6 +437,7 @@ class DialogueManager:
             # of confirmation. This is the ONLY dialogue path that creates a booking.
             result = self.booking_service.create_booking(self.session.name, frame)
             if result.success:
+                self.session.confirmed_booking_ids.append(result.booking.booking_id)
                 self.session.last_confirmed_sport = result.booking.sport
                 self.session.last_confirmed_duration = result.booking.duration
                 self.session.required_repair = None
@@ -581,8 +676,11 @@ class DialogueManager:
         selected = self._chosen_intent(message, question)
         if selected is not None:
             self.session.pending_question = None
-            if selected == "BOOK":
-                return self._start_booking(message, resolved_choice=True)
+            if selected in {"BOOK", "AVAILABILITY"}:
+                return self._start_booking(message, resolved_choice=True, task=selected)
+            if selected == "VIEW_BOOKINGS":
+                turn = self._view_bookings(message)
+                return DialogueTurn(turn.response, turn.interpretation, "resolve_choice")
             return DialogueTurn(
                 response=respond(selected, message, self.session.name),
                 interpretation=Interpretation(
@@ -721,6 +819,9 @@ class DialogueManager:
                 action="fallback",
             )
 
+        if self._is_availability_request(message):
+            return self._start_booking(message, task="AVAILABILITY")
+
         # Explicit booking requests have priority over similarity-based intent
         # ambiguity. Do not mistake a complete court request for a new choice.
         if re.match(r"^(?:please\s+)?(?:book|reserve)\b", message, re.IGNORECASE):
@@ -782,8 +883,10 @@ class DialogueManager:
                 action="safe_exit_hint",
             )
 
-        if result.intent == "BOOK":
-            return self._start_booking(message)
+        if result.intent in {"BOOK", "AVAILABILITY"}:
+            return self._start_booking(message, task=result.intent)
+        if result.intent == "VIEW_BOOKINGS":
+            return self._view_bookings(message)
 
         if result.intent == "GREETING" and self.session.name is None:
             self.session.awaiting_name = True

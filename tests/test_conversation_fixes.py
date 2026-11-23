@@ -215,7 +215,6 @@ class TestConversationFixes(unittest.TestCase):
     def test_unbuilt_intents_explain_limit_and_next_step(self):
         from engine.nlg import respond
         for intent, word in (
-            ("VIEW_BOOKINGS", "view"),
             ("MODIFY_BOOKING", "modify"),
             ("CANCEL_BOOKING", "cancel"),
         ):

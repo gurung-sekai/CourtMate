@@ -565,7 +565,11 @@ COMPOUND_DURATION_PATTERN = re.compile(
 def parse_duration_amount(text: str) -> int:
     """Convert a number or a supported number word to an integer."""
     text = text.casefold()
-    return int(text) if text.isdecimal() else AMOUNT_WORDS[text]
+    # Cap huge input before converting; any such duration fails policy validation.
+    if text.isdecimal():
+        significant = text.lstrip("0") or "0"
+        return int(significant) if len(significant) <= 9 else 10**9
+    return AMOUNT_WORDS[text]
 
 
 def extract_durations(text: str) -> tuple[EntityMatch, ...]:

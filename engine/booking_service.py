@@ -99,6 +99,11 @@ class BookingService:
             if booking.owner.casefold() == key
         )
 
+    def bookings_by_reference(self, references: list[str]) -> tuple[BookingRecord, ...]:
+        """Return snapshots of reservations created by the current dialogue session."""
+        allowed = set(references)
+        return tuple(booking for booking in self._bookings if booking.booking_id in allowed)
+
     def _owner_has_overlap(
         self, owner: str, day: str, start: str, duration: int
     ) -> bool:
@@ -158,7 +163,7 @@ class BookingService:
         start_time: str,
         duration: int,
         *,
-        owner: str,
+        owner: str | None = None,
         limit: int = 3,
     ) -> tuple[str, ...]:
         """Find nearby free start times on the same date without booking them."""
@@ -167,7 +172,7 @@ class BookingService:
             "start_time": start_time, "duration": duration,
         })
         if (
-            not isinstance(owner, str) or not owner.strip()
+            (owner is not None and (not isinstance(owner, str) or not owner.strip()))
             or limit < 1
             or validate_complete_booking(
                 frame, policy=self.policy, now=self.clock()

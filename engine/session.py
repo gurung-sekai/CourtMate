@@ -66,6 +66,8 @@ class SessionState:
 
     name: str | None = None
     awaiting_name: bool = False
+    # References of bookings created through this conversation, not merely matching a name.
+    confirmed_booking_ids: list[str] = field(default_factory=list)
     phase: DialoguePhase = DialoguePhase.IDLE
     frame: BookingFrame | None = None
     pending_question: PendingQuestion | None = None
