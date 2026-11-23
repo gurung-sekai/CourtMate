@@ -21,7 +21,7 @@ This package prepares performance data, not a substitute for a usability study.
 
 ## Data collection
 
-Invite approximately 10-15 independent adults where practical. Each gets the same 17 prompts, giving up to 170-255 utterances before skipped answers. Do not present command words or suggested chatbot replies. Avoid taking answers from a generative AI tool.
+Invite approximately 10-15 independent adults where practical. Each gets the same 23 prompts, giving up to 230–345 utterances before skipped answers. Do not present command words or suggested chatbot replies. Avoid taking answers from a generative AI tool.
 
 Do not promise anonymity if your approved survey platform identifies accounts or timestamps. Prevent collection of those fields where possible, and review free-text responses for accidental identifiers before analysis.
 
@@ -35,7 +35,7 @@ The form export contains one row per participant. prepare_responses.py produces 
 
 gold_intent is left blank intentionally. Annotate each utterance based on the participant's actual request, following routing_labels.md; do not assign labels solely by prompt ID. Record exclusions or ambiguous cases separately. Have a second person review a sample of labels where feasible.
 
-The QuestionID for QA prompts comes from prompt_key.csv and can be stored in a separate private QA evaluation file.
+The QuestionID for QA prompts comes from prompt_key.csv and can be stored in a separate private QA evaluation file. Eight questions are selected across five question types using sample_qa_questions.py (seed 3074). Use the supplied dataset as the retrieval reference, not as an up-to-date fact source; predefine acceptable alternative answers before scoring. The original-question paraphrasing task primes participants and measures paraphrase robustness, not fully spontaneous QA.
 
 ## Freeze the development/test split
 
@@ -49,7 +49,7 @@ The initial intent matcher is trained on the examples in domain/intents.json. If
 
 - Full twelve-way routing: confusion matrix and appropriate accuracy/macro-F1; inspect OOS false acceptances and incorrect QA routing.
 - Ten-intent comparison: developer-written training phrases, a simple baseline, current TF-IDF matcher and (if justified) one Lab 2 classifier fitted only on training data. Use the same independent dev/test split.
-- Entity extraction: per-slot exact match and silent-error rate (incorrect resolved value without a warning), with critical examples.
+- Entity extraction: per-slot exact match and silent-error rate (incorrect resolved value without a warning), with critical examples. Annotate actual values and statuses from the utterance, not just the scenario. Evaluate relative dates with a recorded fixed UK clock and distinguish ambiguous values from omissions. The four BOOK scenarios vary sport, dates, times and durations.
 - QA retrieval: exact-match correctness of the original QuestionID / acceptable answer and rank-based measures where meaningful.
 - Record all thresholds, library versions, inclusion rules and observed limitations.
 
@@ -63,6 +63,6 @@ Later usability testing should cover a normal booking, an unavailable slot with 
 
 ## Reporting and provenance
 
-Record decisions and measurable results throughout development. In the final report, state sample sizes, recruitment method, consent procedure, limitations, leakage safeguards and which evaluation results actually influenced design. Avoid presenting synthetic developer tests as independent usability findings.
+Record decisions and measurable results throughout development. In the final report include the required AI-use statement, accurately describing the assistance used. State sample sizes, recruitment method, consent procedure, limitations, leakage safeguards and which evaluation results actually influenced design. Avoid presenting synthetic developer tests as independent usability findings.
 
 The practice exercise follows the coursework structure for architecture, conversational principles, performance and usability evaluation, and discussion. A narrated live demonstration and a zipped working project are separate deliverables in the specification.

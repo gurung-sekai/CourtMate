@@ -1,6 +1,6 @@
 """Convert a form CSV export into one row per utterance.
 
-Only the prompt ID (P01-P17) is needed from each question header.
+Only the prompt ID (P01-P23) is needed from each question header.
 Gold labels stay blank so they can be assigned after reading the response.
 """
 
@@ -9,7 +9,7 @@ import csv
 import re
 from pathlib import Path
 
-PROMPTS = tuple(f"P{i:02d}" for i in range(1, 18))
+PROMPTS = tuple(f"P{i:02d}" for i in range(1, 24))
 FIELDS = ("participant_id", "prompt_id", "utterance", "gold_intent")
 
 

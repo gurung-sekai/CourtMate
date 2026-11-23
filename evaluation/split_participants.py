@@ -6,6 +6,7 @@ Do not inspect the held-out file to tune the chatbot.
 import argparse
 import csv
 import random
+from collections import Counter
 from pathlib import Path
 
 FIELDS = ("participant_id", "prompt_id", "utterance", "gold_intent")
@@ -91,6 +92,12 @@ def save_split(
     return len(dev), len(held_out)
 
 
+def label_counts(rows: list[dict[str, str]]) -> dict[str, int]:
+    """Count annotated labels, retaining absent labels and unlabelled rows."""
+    counts = Counter(row["gold_intent"] for row in rows)
+    return {label: counts[label] for label in sorted(LABELS)} | {"UNLABELLED": counts[""]}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
@@ -106,6 +113,15 @@ def main() -> None:
         f"Frozen participant-level split: {dev_count} development responses, "
         f"{test_count} held-out responses."
     )
+    for filename in ("development.csv", "held_out_test.csv"):
+        counts = label_counts(load_utterances(args.output_dir / filename))
+        print(filename, counts)
+        if counts["UNLABELLED"]:
+            print("Label counts are provisional until annotation is complete.")
+        else:
+            sparse = [label for label in sorted(LABELS) if counts[label] < 5]
+            if sparse:
+                print("Warning: fewer than five observations for: " + ", ".join(sparse))
 
 
 if __name__ == "__main__":

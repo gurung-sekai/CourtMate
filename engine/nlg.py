@@ -67,8 +67,8 @@ def respond(
 
     if intent == "AVAILABILITY":
         return (
-            "I understand you want to check availability. "
-            "Live availability checking isn't implemented yet."
+            "I can check availability when you make a booking, but not as a separate request yet. "
+            "Say 'book a court' to begin, or ask a question."
         )
 
     if intent == "VIEW_BOOKINGS":

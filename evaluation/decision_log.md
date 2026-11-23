@@ -8,8 +8,13 @@ Keep a dated entry when a design change, evaluation result or project scope deci
 | 2026-11-23 | Split by participant before tuning and preserve held-out data. | Lab 4 on train/test separation; Lecture 15 on unbiased task design. | Fixed-seed Python script and synthetic tests. |
 | 2026-11-23 | Prioritise measured conversational design rather than adding unrelated features. | Coursework rubric includes all six principles and evaluation as separate criteria. | Decision based on independent reviews, not yet on a usability study. |
 
+| 2026-11-23 | Record generative AI assistance transparently. | Coursework report item 2 requires an AI-use statement. | ChatGPT assisted with architecture, code changes, regression tests and evaluation materials, including direct GitHub edits. A previous decision log also records Claude code/audit critiques; confirm the full scope against actual usage before submission. |
+
 Do not claim that the form has been approved, sent or piloted until those actions have happened.
 
 | 2026-11-23 | Used rule-based NLG to render readable times, dates, duration, and acknowledged slots. | Lab 3 sections 2, 3.4 and 3.5; Conversational Design Lab 2.1 and 2.5; Lecture 11 conversational markers. | New scenario and realisation tests; independent usability evidence still pending. |
 | 2026-11-23 | Kept explicit transaction confirmation while accepting a small list of whole-message approvals and offering repair when users decline. | Conversational Design Lab 2.1-2.2; Lecture 11 confirmation and errors; Lecture 17 recovery and progressivity. | Tests prevent 'yes but 8pm', questions and negated responses from booking. User testing still needed. |
 | 2026-11-23 | Added contextual help, helpful invalid-input examples, and recovery from ambiguous intent choices. | Conversational Design Lab 2.2 and 2.6; Lecture 17's discussion of Kirschthaler et al. (2020) and Porcheron et al. (2018). | Regression scenarios are developer-authored; do not report research-paper results as our measured results. |
+
+| 2026-11-23 | Use explicit period context to resolve an hour, ask for one specific value otherwise, and avoid redundant social clarification. | Coursework section 1.2: prompt design, error handling, confirmation and context. | Developer-authored acceptance tests; independent usability evidence remains pending. |
+| 2026-11-23 | Expand the questionnaire to four booking scenarios and eight stratified QA questions. | Coursework evaluation indicators: breadth, reproducibility and rigorous performance testing. | Seed 3074, question-type quotas, unique question texts. Dataset priming and historical answer quality remain limitations. No participant results yet. |

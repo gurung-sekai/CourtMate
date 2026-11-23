@@ -12,7 +12,7 @@ from engine.booking_validator import (
     DEFAULT_BOOKING_POLICY, validate_date, validate_duration, validate_start_time,
 )
 from engine.uk_clock import to_uk_time
-from engine.entity_extractor import extract_entities
+from engine.entity_extractor import extract_entities, time_period
 from engine.booking_nlg import booking_summary, understood_details, readable_time
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
@@ -37,10 +37,24 @@ class BookingUpdate:
     action: str
 
 
-def pending_prompt(question: PendingQuestion) -> str:
+PERIOD_EXAMPLES = {
+    "morning": "8am or 9am",
+    "afternoon": "2pm or 3pm",
+    "evening": "6pm or 7pm",
+    "tonight": "6pm or 7pm",
+}
+
+
+def period_prompt(period: str) -> str:
+    return f"What time would you like, e.g. {PERIOD_EXAMPLES[period]}?"
+
+
+def pending_prompt(question: PendingQuestion, period: str | None = None) -> str:
     """Describe a slot or draft question to the user."""
     if question.kind == "slot":
         assert isinstance(question.expected, str)
+        if question.expected == "start_time" and period:
+            return period_prompt(period)
         return SLOT_PROMPTS[question.expected]
     if question.kind == "confirm":
         return (
@@ -64,8 +78,18 @@ def collect_details(
         session.frame = frame
 
     previous = dict(frame.slots)
-    result = extract_entities(text, now=now)
+    question = session.pending_question
+    expecting_time = bool(question and question.kind == "slot" and question.expected == "start_time")
+    spoken_period = time_period(text)
+    result = extract_entities(
+        text, now=now, expected_time=expecting_time,
+        period_hint=frame.time_period,
+    )
+    if spoken_period:
+        frame.time_period = spoken_period
     rejected_past = any(e.slot == "date" and e.reason for e in result.entities)
+    if rejected_past:
+        session.required_repair = "date"
     if result.entities:
         # New booking details make any earlier suggested times out of date.
         frame.offered_alternatives = ()
@@ -95,6 +119,8 @@ def collect_details(
     # Fill duration before time so duration may disambiguate "at 9".
     for slot in ("sport", "date", "duration", "start_time"):
         matches = [entity for entity in result.entities if entity.slot == slot]
+        if slot == "date" and rejected_past:
+            continue
         if len(matches) != 1:
             if matches and correcting:
                 frame.slots[slot] = None
@@ -125,10 +151,7 @@ def collect_details(
                 value = allowed[0]
 
         if value is None:
-            if slot == "date" and rejected_past:
-                # Preserve the old date, but require a replacement before confirming.
-                session.required_repair = "date"
-            elif correcting:
+            if correcting or (slot == "start_time" and spoken_period):
                 frame.slots[slot] = None
             continue
         before = text[max(0, entity.span[0] - 15):entity.span[0]]
@@ -174,6 +197,9 @@ def collect_details(
                 validation_notice = issue.message + " "
             frame.slots[issue.field] = None
 
+    if frame.slots["start_time"] is not None:
+        frame.time_period = None
+
     changed = frame.slots != previous
     missing = session.required_repair or next((key for key in SLOT_ORDER if frame.slots[key] is None), None)
 
@@ -212,10 +238,23 @@ def collect_details(
         None,
     )
     notice = validation_notice
+    prompt = SLOT_PROMPTS[missing]
+    if missing == "start_time" and frame.time_period:
+        prompt = period_prompt(frame.time_period)
+    vague_period = bool(
+        missing == "start_time" and problem and problem.status == "ambiguous"
+        and problem.text.casefold() in PERIOD_EXAMPLES
+    )
     if rejected_past and missing == "date":
-        notice = "That date is in the past. Which date would you like? "
+        notice = "That date is in the past. "
     elif problem is not None and not validation_notice:
-        if problem.status == "ambiguous" and problem.candidates:
+        if problem.reason:
+            notice = problem.reason + " "
+        elif vague_period:
+            notice = f"{problem.text.capitalize()} covers several times. "
+        elif problem.status == "ambiguous" and missing == "start_time" and not problem.candidates:
+            notice = "Please give a specific start time. "
+        elif problem.status == "ambiguous" and problem.candidates:
             if missing == "start_time" and all(
                 isinstance(candidate, str) and candidate.endswith(("30", "15", "45"))
                 for candidate in problem.candidates
@@ -227,22 +266,15 @@ def collect_details(
                     else str(c) for c in problem.candidates
                 ]
                 notice = f"That could mean {' or '.join(options)}. "
-        elif problem.status == "ambiguous" and missing == "start_time":
-            period = problem.text.casefold()
-            if period in {"morning", "afternoon", "evening", "tonight"}:
-                notice = (
-                    f"{period.capitalize()} covers several times. "
-                    "What time would you like, e.g. 6pm or 7pm? "
-                )
-            else:
-                notice = "Please give a specific start time. "
         elif problem.status == "ambiguous" and missing == "duration":
-            notice = "Please choose one duration: 1 or 2 hours. "
+            notice = "That could mean more than one duration. "
         elif problem.status == "unsupported":
             notice = "That sport isn't supported. "
         else:
             notice = "I couldn't use that value. "
-    if prior.attempts == 2:
+    if not changed and not result.entities and text.strip() and missing == "start_time":
+        notice = "I couldn't recognise a start time. " + notice
+    if prior.attempts == 2 and not frame.time_period:
         examples = {
             "sport": "For example, 'tennis'. ",
             "date": "For example, 'tomorrow'. ",
@@ -258,11 +290,15 @@ def collect_details(
         known = understood_details(frame.slots)
         if known:
             notice += f"Got it: {known}. "
+    elif changed and vague_period and not validation_notice:
+        known = understood_details(frame.slots)
+        if known:
+            notice = known[0].upper() + known[1:] + ". " + notice
     remaining = sum(frame.slots[key] is None for key in SLOT_ORDER)
-    if changed and remaining == 1 and not rejected_past:
+    if changed and remaining == 1 and not rejected_past and problem is None and not validation_notice:
         notice += "One more detail: "
 
     return BookingUpdate(
-        response=f"{notice}{SLOT_PROMPTS[missing]}",
+        response=f"{notice}{prompt}",
         action="start_booking" if initial else ("fill_slot" if changed else "reprompt"),
     )

@@ -13,6 +13,7 @@ The official Coursework-2026 brief assesses both performance and usability, and 
 - routing_labels.md: the frozen twelve-category gold-label guide.
 - utterance_form.md: form-ready, neutral scenarios with a draft consent notice.
 - prompt_key.csv: prompt IDs and provisional expected routing outcomes.
+- sample_qa_questions.py: reproducible question-type stratified sample from the supplied QA dataset.
 - collection_protocol.md: pilot, privacy, annotation and evaluation procedures.
 - prepare_responses.py: turn a form export into a four-column long-format CSV.
 - split_participants.py: reproducible participant-level development/test split.
@@ -28,9 +29,9 @@ The official Coursework-2026 brief assesses both performance and usability, and 
 
 ## Recommended collection flow
 
-Collect 10-15 volunteers if feasible. The form has ten intent scenarios, five QA paraphrase prompts, and two out-of-scope requests (17 text prompts per person). Participation and individual answers are voluntary: actual totals may be smaller.
+Collect 10-15 volunteers if feasible. The form has thirteen intent scenarios (including four booking requests), eight QA paraphrase prompts, and two out-of-scope requests (23 text prompts per person). Participation and individual answers are voluntary: actual totals may be smaller.
 
-1. Use the question IDs P01-P17 as the start of the form question titles.
+1. Use the question IDs P01-P23 as the start of the form question titles.
 2. Include a separate participant_id question. Ask for a self-chosen non-identifying code, used solely to keep one person's responses together. Do not ask for a real name.
 3. Export consenting form responses as a CSV; keep the original export private.
 4. Convert to long format. Example:

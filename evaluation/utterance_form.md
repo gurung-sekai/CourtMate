@@ -62,25 +62,39 @@ P09 — An existing confirmed court reservation starts at 6pm, but you need it t
 
 P10 — You can no longer attend a court session you have already reserved, and you want that reservation removed. What would you type?
 
-## Five factual-question rephrasings
+## Eight factual-question rephrasings
 
-Each question below is from the sample question-answer dataset used by CourtMate. For each, write a different natural way you might ask for the SAME information. Preserve the question's meaning; don't answer it.
+Each question below is from the sample question-answer dataset used by CourtMate. For each, write a different natural way you might ask for the SAME information. Preserve the meaning; don't answer it.
 
-P11 — Original question: How are glacier caves formed? Write another way to ask this.
+P11 — Original question: what kind a is tilapia? Write another way to ask this.
 
-P12 — Original question: How does a water pump work? Write another way to ask this.
+P12 — Original question: what kind of literature did john steinbeck writing? Write another way to ask this.
 
-P13 — Original question: How does a rocket engine work? Write another way to ask this.
+P13 — Original question: how much does U.S. pay on health care per person? Write another way to ask this.
 
-P14 — Original question: How did Anne Frank die? Write another way to ask this.
+P14 — Original question: how much of our universe does plasma make up? Write another way to ask this.
 
-P15 — Original question: How are aircraft radial engines built? Write another way to ask this.
+P15 — Original question: Who is the highest scoring NBA player? Write another way to ask this.
+
+P21 — Original question: who wrote white christmas? Write another way to ask this.
+
+P22 — Original question: Where Elephants Live? Write another way to ask this.
+
+P23 — Original question: when was Saddle Creek founded? Write another way to ask this.
 
 ## Two requests beyond CourtMate's intended scope
 
 P16 — You want an assistant to arrange a delivery of groceries to your home. What would you type? (Do not enter a real address.)
 
 P17 — You want an assistant to start playing a particular song for you. What would you type?
+
+## Three additional booking requests
+
+P18 — You would like a tennis court on the next Wednesday at 9 in the morning, for two hours. What would you type?
+
+P19 — You want to reserve a badminton court on 27 November 2026, starting at 5pm, for two hours. What would you type?
+
+P20 — You want a tennis court tomorrow for one hour, starting at eight, but have not decided whether to go in the morning or evening. What would you type?
 
 ## Final screen
 
@@ -90,7 +104,7 @@ Thank you for participating. Your responses will help assess whether CourtMate u
 
 ## Form setup checklist
 
-- Keep the P01-P17 prefixes in question titles: the conversion script uses these.
+- Keep the P01-P23 prefixes in question titles: the conversion script uses these.
 - Use paragraph/free-text answers rather than predefined command choices.
 - Ensure the participant_id field name matches exactly.
 - Disable email collection, sign-in requirement and response receipts unless required by approved university arrangements.
