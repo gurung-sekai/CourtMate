@@ -170,7 +170,9 @@ class DialogueManager:
         *, confirming: bool = False,
     ) -> DialogueTurn | None:
         """Remember a name without losing an unfinished conversation."""
-        name = extract_name(message)
+        name = extract_name(message, awaiting_name=self.session.awaiting_name,
+                            known_name=self.session.name)
+        self.session.awaiting_name = False
         if not name:
             return None
         self.session.name = name
@@ -326,6 +328,7 @@ class DialogueManager:
             # This prototype has no login; a session name is the minimum
             # identity required for owner conflict checks. Never infer it.
             if not self.session.name:
+                self.session.awaiting_name = True
                 return DialogueTurn(
                     response=(
                         "Before I can book a court, please tell me your name, "
@@ -438,6 +441,18 @@ class DialogueManager:
         name_turn = self._name_turn(message, question, confirming=True)
         if name_turn is not None:
             return name_turn
+
+        # Questions are detours, not consent. Preserve the draft and resume
+        # confirmation after answering a knowledge question.
+        if re.match(r"^(?:what|who|where|when|why|how|can|could|is|are|do|does)\b", message, re.I):
+            detour = self._detour_turn(message, question, excluded_intents={"BOOK", "GOODBYE"})
+            if detour is not None:
+                return detour
+            return DialogueTurn(
+                response="I couldn't find a reliable answer. Your draft is unchanged. " + pending_prompt(question),
+                interpretation=Interpretation(text=message, kind="unknown"),
+                action="reprompt",
+            )
 
         # Any message with booking details (including "yes but 8pm") is a
         # correction, not consent. Slot collection validates it again.
@@ -613,6 +628,7 @@ class DialogueManager:
 
         # Universal commands always outrank pending-question answers.
         if command in EXIT_PHRASES:
+            self.session.awaiting_name = False
             name = self.session.name
             self.session.pending_question = None
             self.session.suspended_question = None
@@ -627,6 +643,7 @@ class DialogueManager:
             )
 
         if command in DISCARD_PHRASES:
+            self.session.awaiting_name = False
             had_booking = self.session.frame is not None
             self.session.pending_question = None
             self.session.suspended_question = None
@@ -641,6 +658,7 @@ class DialogueManager:
             )
 
         if command in RESET_PHRASES:
+            self.session.awaiting_name = False
             had_booking = self.session.frame is not None
             self.session.pending_question = None
             self.session.suspended_question = None
@@ -654,6 +672,7 @@ class DialogueManager:
             )
 
         if command in HELP_PHRASES:
+            self.session.awaiting_name = False
             question = self.session.pending_question
             if question is None:
                 answer = respond("HELP", message, self.session.name)
@@ -706,7 +725,7 @@ class DialogueManager:
         # ambiguity. Do not mistake a complete court request for a new choice.
         if re.match(r"^(?:please\s+)?(?:book|reserve)\b", message, re.IGNORECASE):
             entities = extract_entities(message, now=self.clock())
-            if "sport" in entities.values or re.search(r"\bcourt\b", message, re.IGNORECASE):
+            if any(e.slot == "sport" for e in entities.entities) or re.search(r"\bcourt\b", message, re.IGNORECASE):
                 return self._start_booking(message)
 
         # Explicit requests to move an existing reservation are not cancellation.
@@ -766,6 +785,8 @@ class DialogueManager:
         if result.intent == "BOOK":
             return self._start_booking(message)
 
+        if result.intent == "GREETING" and self.session.name is None:
+            self.session.awaiting_name = True
         return DialogueTurn(
             response=respond(
                 result.intent, message, self.session.name,

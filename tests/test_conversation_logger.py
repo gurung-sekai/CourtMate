@@ -68,7 +68,7 @@ class TestConversationLogger(unittest.TestCase):
             set(record),
             {
                 "timestamp", "state", "input", "intent",
-                "score", "slots", "action", "response"
+                "score", "slots", "action", "response", "session_id", "participant_id"
             }
         )
 

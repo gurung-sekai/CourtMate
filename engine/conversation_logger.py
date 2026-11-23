@@ -2,6 +2,8 @@
 """Record CourtMate conversations as structured JSONL data."""
 
 import json
+import re
+from uuid import uuid4
 from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import Callable
@@ -16,11 +18,16 @@ class ConversationLogger:
     def __init__(
         self,
         log_path: str | Path,
-        clock: Callable[[], datetime] | None = None
+        clock: Callable[[], datetime] | None = None,
+        *, participant_id: str | None = None
     ) -> None:
         """Set the log location and optional clock."""
 
         self.log_path = Path(log_path)
+        if participant_id is not None and not re.fullmatch(r"[A-Za-z0-9]{6,10}", participant_id):
+            raise ValueError("Use a non-identifying 6–10 character participant code.")
+        self.participant_id = participant_id
+        self.session_id = uuid4().hex
         self.clock = clock or (
             lambda: datetime.now(timezone.utc)
         )
@@ -45,6 +52,8 @@ class ConversationLogger:
         )
 
         record = {
+            "session_id": self.session_id,
+            "participant_id": self.participant_id,
             "timestamp": timestamp.astimezone(
                 timezone.utc
             ).isoformat(timespec="seconds"),

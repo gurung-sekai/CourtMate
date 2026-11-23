@@ -45,7 +45,7 @@ class ExtractionResult:
 
 # The longer sport name must be matched before the shorter word "tennis".
 SPORT_PATTERN = re.compile(
-    r"\b(?:table[\s-]+tennis|badminton|tennis|squash)\b",
+    r"\b(?:table[\s-]+tennis|badminton|badmington|tennis|squash)\b",
     re.IGNORECASE,
 )
 SUPPORTED_SPORTS = {"badminton", "tennis"}
@@ -72,6 +72,9 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
         if multiple:
             status: EntityStatus = "ambiguous"
             value = None
+        elif sport == "badmington":
+            status = "ambiguous"
+            value = None
         elif sport in SUPPORTED_SPORTS:
             status = "resolved"
             value = sport
@@ -87,6 +90,7 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
                 value=value,
                 status=status,
                 candidates=tuple(sorted(SUPPORTED_SPORTS)) if multiple else (),
+                reason="Did you mean badminton? Please type badminton or tennis." if sport == "badmington" else None,
             )
         )
 
@@ -95,7 +99,11 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
 
 # UK day/month[/year], and the simple relative dates used in this stage.
 DATE_PATTERN = re.compile(
-    r"\b(?:today|tomorrow|tonight)\b"
+    # Longest idioms first: otherwise "day after tomorrow" becomes tomorrow.
+    r"\b(?P<after_tomorrow>(?:the\s+)?day\s+after\s+tomorrow)\b"
+    r"|\b(?P<week_relative>(?:a|one)\s+week\s+(?:today|tomorrow))\b"
+    r"|\b(?P<weekday_week>(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+week)\b"
+    r"|\b(?:today|tomorrow|tonight)\b"
     r"|\b(?P<last_week>last\s+week)\b"
     r"|\b(?P<past_relative>yesterday)\b"
     r"|\b(?P<last_weekday>last\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
@@ -136,7 +144,15 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
         resolved_date: date | None = None
         past_reference = False
 
-        if match.group("last_week") is not None:
+        if match.group("after_tomorrow"):
+            resolved_date = now.date() + timedelta(days=2)
+        elif match.group("week_relative"):
+            offset = 8 if relative.endswith("tomorrow") else 7
+            resolved_date = now.date() + timedelta(days=offset)
+        elif match.group("weekday_week"):
+            weekday = WEEKDAYS[relative.split()[0]]
+            resolved_date = now.date() + timedelta(days=(weekday - now.weekday()) % 7 + 7)
+        elif match.group("last_week") is not None:
             # A past week is not one particular date.
             past_reference = True
         elif match.group("past_relative") is not None:
@@ -148,9 +164,14 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
             resolved_date = now.date() - timedelta(days=days_back)
             past_reference = True
         elif match.group("ago_count") is not None:
-            amount = int(match.group("ago_count"))
+            # Very large numeric references still denote the past; avoid integer
+            # conversion and date underflow on deliberately malformed inputs.
+            raw = match.group("ago_count").lstrip("0") or "0"
             multiplier = 7 if match.group("ago_unit").casefold().startswith("week") else 1
-            resolved_date = now.date() - timedelta(days=amount * multiplier)
+            if len(raw) <= 7:
+                days = int(raw) * multiplier
+                if days < now.date().toordinal():
+                    resolved_date = now.date() - timedelta(days=days)
             past_reference = True
         elif relative in {"today", "tonight"}:
             resolved_date = now.date()
@@ -230,7 +251,10 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
     return tuple(entities)
 
 
-VAGUE_TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re.IGNORECASE)
+# Example: 'tomorrow evening' supplies a period, not a clock time.
+VAGUE_# Examples: 'half six', 'noon', '18:00', '6.30pm', 'at 7'.
+# Named groups preserve which format supplied the hour and minute.
+TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re.IGNORECASE)
 
 # Periods constrain a supplied clock hour; they never supply one themselves.
 PERIOD_HOURS = {
@@ -262,11 +286,16 @@ HOUR_WORDS = {
 
 TIME_PATTERN = re.compile(
     r"\b(?P<half>half\s+(?:past\s+)?"
-    r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))\b"
+    r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2}))\b"
     r"|\b(?P<special>noon|midnight)\b"
     r"|(?<![\w/])(?P<colon_hour>\d{1,2}):(?P<minute>\d{2})"
     r"\s*(?P<colon_suffix>am|pm)?\b"
     r"|(?<![\w/])(?P<dot_hour>\d{1,2})\.(?P<dot_minute>\d{2})\s*(?P<dot_suffix>am|pm)\b"
+    # Bare dotted 24-hour notation only when the hour has two digits and
+    # the token is not part of a duration (e.g. 18.00, not 1.50 hours).
+    r"|(?<![\w/.])(?P<dot24_hour>\d{2})\.(?P<dot24_minute>\d{2})\b(?!\s*(?:hours?|hrs?|minutes?|mins?|h)\b)"
+    # Compact 24-hour time is restricted to an explicit time cue or reply.
+    r"|\bat\s+(?P<compact_hour>\d{2})(?P<compact_minute>\d{2})\b"
     r"|(?<![\w/])(?P<ampm_hour>\d{1,2})\s*(?P<ampm_suffix>am|pm)\b"
     r"|\b(?:make\s+it|change\s+to|move\s+to)\s+(?P<change_hour>\d{1,2})\b(?!\s*(?:am|pm|:|\.\d))"
     r"|\bat\s+(?P<at_hour>\d{1,2})\b(?![:.])"
@@ -288,6 +317,14 @@ def extract_times(
     explicit_period = time_period(text)
     competing_periods = bool(VAGUE_TIME_PATTERN.search(text)) and explicit_period is None
     period = explicit_period or (None if competing_periods else period_hint)
+    # Bare four-digit clock replies are only meaningful in the time slot.
+    if expected_time and re.fullmatch(r"\s*\d{4}\s*[.!]?\s*", text):
+        match = re.search(r"\d{4}", text)
+        hour, minute = int(match.group()[:2]), int(match.group()[2:])
+        valid = hour < 24 and minute < 60
+        return (EntityMatch("start_time", match.group(), match.span(),
+                            format_time(hour, minute) if valid else None,
+                            "resolved" if valid else "invalid"),)
     # Bare numbers are clock replies only when the dialogue asks for a time.
     if expected_time and re.fullmatch(r"\s*\d{1,2}\s*[.!]?\s*", text):
         bare = re.search(r"\d{1,2}", text)
@@ -342,7 +379,8 @@ def extract_times(
             value = "12:00" if original.casefold() == "noon" else "00:00"
         else:
             if match.group("half"):
-                hour = HOUR_WORDS[original.casefold().split()[-1]]
+                spoken_hour = original.casefold().split()[-1]
+                hour = int(spoken_hour) if spoken_hour.isdecimal() else HOUR_WORDS[spoken_hour]
                 minute = 30
                 source = "half"
             elif match.group("colon_hour") is not None:
@@ -353,6 +391,14 @@ def extract_times(
                 hour = int(match.group("dot_hour"))
                 minute = int(match.group("dot_minute"))
                 source = "dot"
+            elif match.group("dot24_hour") is not None:
+                hour = int(match.group("dot24_hour"))
+                minute = int(match.group("dot24_minute"))
+                source = "24hour"
+            elif match.group("compact_hour") is not None:
+                hour = int(match.group("compact_hour"))
+                minute = int(match.group("compact_minute"))
+                source = "24hour"
             elif match.group("ampm_hour") is not None:
                 hour = int(match.group("ampm_hour"))
                 minute = 0
@@ -373,7 +419,7 @@ def extract_times(
             elif (
                 source == "colon"
                 and (hour == 0 or hour >= 12 or match.group("colon_hour").startswith("0"))
-            ) or (source == "at" and hour > 12):
+            ) or source == "24hour" or (source == "at" and hour > 12):
                 value = format_time(hour, minute)
             else:
                 status = "ambiguous"
@@ -443,6 +489,7 @@ AMOUNT_WORDS = {
     "eight": 8, "nine": 9, "ten": 10,
 }
 
+# Examples: 'an hour', '90 minutes', 'half an hour'.
 DURATION_PATTERN = re.compile(
     r"(?<!\w)(?:"
     r"(?P<half>half\s+an?\s+hour)"
@@ -469,6 +516,7 @@ DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Example: 'an hour or two' requires clarification.
 DURATION_ALTERNATIVE_PATTERN = re.compile(
     r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
     r"\s*(?:hours?|hrs?)\s+or\s+"
@@ -476,27 +524,32 @@ DURATION_ALTERNATIVE_PATTERN = re.compile(
     r"\b(?!\s*(?:hours?|hrs?)\b)",
     re.IGNORECASE,
 )
+# Example: '1 hour 30' is incomplete without a minute unit.
 INCOMPLETE_DURATION_PATTERN = re.compile(
     r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
     r"\s*(?:hours?|hrs?)\s+\d{1,2}\b"
     r"(?!\s*(?:minutes?|mins?)\b)",
     re.IGNORECASE,
 )
+# Example: '1.5 hours' is ambiguous under the whole-hour policy.
 DECIMAL_DURATION_PATTERN = re.compile(
     r"(?<![\w.])\d+\.\d+\s*(?:hours?|hrs?|minutes?|mins?)\b",
     re.IGNORECASE,
 )
+# Example: 'one and a half hours' yields 90 minutes before validation.
 SPOKEN_HALF_DURATION_PATTERN = re.compile(
     r"(?<!\w)(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
     r"\s+and\s+a\s+half\s*(?:hours?|hrs?)\b",
     re.IGNORECASE,
 )
 
+# Example: 'one hour and a half' also yields 90 minutes.
 HALF_ADDED_DURATION_PATTERN = re.compile(
     r"(?<!\w)(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
     r"\s*(?:hours?|hrs?)\s+and\s+a\s+half\b", re.IGNORECASE,
 )
 
+# Example: '2 hours and 30 minutes' yields 150 minutes as one span.
 COMPOUND_DURATION_PATTERN = re.compile(
     r"(?<!\w)"
     r"(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"

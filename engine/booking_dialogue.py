@@ -13,7 +13,7 @@ from engine.booking_validator import (
 )
 from engine.uk_clock import to_uk_time
 from engine.entity_extractor import extract_entities, time_period
-from engine.booking_nlg import booking_summary, understood_details, readable_time
+from engine.booking_nlg import booking_summary, understood_details, readable_time, readable_date
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
 
@@ -87,7 +87,7 @@ def collect_details(
     )
     if spoken_period:
         frame.time_period = spoken_period
-    rejected_past = any(e.slot == "date" and e.reason for e in result.entities)
+    rejected_past = any(e.slot == "date" and e.status == "invalid" and e.reason for e in result.entities)
     if rejected_past:
         session.required_repair = "date"
     if result.entities:
@@ -263,13 +263,14 @@ def collect_details(
             else:
                 options = [
                     readable_time(c) if missing == "start_time" and isinstance(c, str)
+                    else readable_date(c) if missing == "date" and isinstance(c, str)
                     else str(c) for c in problem.candidates
                 ]
                 notice = f"That could mean {' or '.join(options)}. "
         elif problem.status == "ambiguous" and missing == "duration":
             notice = "That could mean more than one duration. "
         elif problem.status == "unsupported":
-            notice = "That sport isn't supported. "
+            notice = "That sport isn't supported. We only have badminton and tennis courts. "
         else:
             notice = "I couldn't use that value. "
     if not changed and not result.entities and text.strip() and missing == "start_time":

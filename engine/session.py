@@ -65,6 +65,7 @@ class SessionState:
     """Store information remembered during a conversation."""
 
     name: str | None = None
+    awaiting_name: bool = False
     phase: DialoguePhase = DialoguePhase.IDLE
     frame: BookingFrame | None = None
     pending_question: PendingQuestion | None = None
