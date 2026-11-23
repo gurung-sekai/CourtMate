@@ -6,13 +6,11 @@ from pathlib import Path
 
 from engine.conversation_logger import ConversationLogger
 from engine.dialogue_manager import DialogueManager
-from engine.identity import extract_name
 from engine.matcher_factory import build_matcher
-from engine.nlg import respond, small_talk_response
 from engine.qa_retriever import QARetriever
 
 
-def main(log_path: str | Path | None = None) -> None:
+def main(log_path: str | Path | None = None, *, participant_id: str | None = None) -> None:
     """Start an interactive conversation with CourtMate."""
 
     project_folder = Path(__file__).resolve().parent
@@ -26,9 +24,10 @@ def main(log_path: str | Path | None = None) -> None:
 
     # The dialogue manager now owns the conversation state.
     manager = DialogueManager(matcher, qa_retriever)
+    manager.session.awaiting_name = True
     # Logging is enabled only when a path is provided.
     logger = (
-        ConversationLogger(log_path)
+        ConversationLogger(log_path, participant_id=participant_id)
         if log_path is not None
         else None
     )
@@ -69,7 +68,10 @@ if __name__ == "__main__":
         help="Save conversation messages locally as JSONL"
     )
 
+    parser.add_argument("--participant-id", help="Optional non-identifying study code (6–10 letters/digits)")
     args = parser.parse_args()
+    if args.participant_id and not args.log:
+        parser.error("--participant-id requires --log")
 
     if args.log:
         print(
@@ -83,6 +85,6 @@ if __name__ == "__main__":
             / "logs"
             / "conversation.jsonl"
             if args.log else None
-        )
+        ), participant_id=args.participant_id
     )
 

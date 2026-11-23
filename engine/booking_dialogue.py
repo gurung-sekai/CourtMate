@@ -12,8 +12,8 @@ from engine.booking_validator import (
     DEFAULT_BOOKING_POLICY, validate_date, validate_duration, validate_start_time,
 )
 from engine.uk_clock import to_uk_time
-from engine.entity_extractor import extract_entities, time_period
-from engine.booking_nlg import booking_summary, understood_details, readable_time
+from engine.entity_extractor import ExtractionResult, extract_entities, time_period
+from engine.booking_nlg import booking_summary, understood_details, readable_time, readable_date
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
 
@@ -64,58 +64,10 @@ def pending_prompt(question: PendingQuestion, period: str | None = None) -> str:
     raise ValueError("Choice questions are handled by the dialogue manager.")
 
 
-def collect_details(
-    session: SessionState,
-    text: str,
-    *,
-    now: datetime,
-    initial: bool = False,
-) -> BookingUpdate:
-    """Merge one utterance into a booking frame, retaining ambiguities."""
-    frame = session.frame
-    if frame is None:
-        frame = BookingFrame()
-        session.frame = frame
-
-    previous = dict(frame.slots)
-    question = session.pending_question
-    expecting_time = bool(question and question.kind == "slot" and question.expected == "start_time")
-    spoken_period = time_period(text)
-    result = extract_entities(
-        text, now=now, expected_time=expecting_time,
-        period_hint=frame.time_period,
-    )
-    if spoken_period:
-        frame.time_period = spoken_period
-    rejected_past = any(e.slot == "date" and e.reason for e in result.entities)
-    if rejected_past:
-        session.required_repair = "date"
-    if result.entities:
-        # New booking details make any earlier suggested times out of date.
-        frame.offered_alternatives = ()
-    explicit_correction = re.search(
-        r"\b(?:make it|change(?: it)? to|move(?: it)? to|actually|instead|rather|yes but)\b",
-        text, re.IGNORECASE,
-    ) is not None
-    # In the confirmation stage, a newly offered value is a correction even
-    # without "make it". An ambiguous correction must clear the old slot.
-    correcting = explicit_correction or (
-        session.phase == DialoguePhase.AWAITING_CONFIRMATION
-        and bool(result.entities)
-        and not text.rstrip().endswith("?")
-    )
-
-    # The duration question explicitly offers 1 or 2 hours, so these short
-    # replies are unambiguous ONLY when answering that particular question.
-    question = session.pending_question
-    if (
-        question is not None and question.kind == "slot"
-        and question.expected == "duration"
-    ):
-        short_answer = text.strip().casefold()
-        if short_answer in {"1", "one", "2", "two"}:
-            frame.slots["duration"] = 60 if short_answer in {"1", "one"} else 120
-
+def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionResult, text: str, *,
+                 now: datetime, correcting: bool, spoken_period: str | None,
+                 rejected_past: bool) -> None:
+    """Merge extracted slot values without committing an ambiguous correction."""
     # Fill duration before time so duration may disambiguate "at 9".
     for slot in ("sport", "date", "duration", "start_time"):
         matches = [entity for entity in result.entities if entity.slot == slot]
@@ -161,6 +113,10 @@ def collect_details(
         if slot == session.required_repair:
             session.required_repair = None
 
+
+
+def _validate_slots(frame: BookingFrame, now: datetime) -> str:
+    """Clear invalid slot values and return the first actionable policy explanation."""
     # Enforce basic booking rules before presenting a draft for confirmation.
     # The booking service checks these rules and court availability again on 'yes'.
     policy = BOOKING_POLICY
@@ -196,6 +152,65 @@ def collect_details(
             if not validation_notice:
                 validation_notice = issue.message + " "
             frame.slots[issue.field] = None
+
+    return validation_notice
+
+
+def collect_details(
+    session: SessionState,
+    text: str,
+    *,
+    now: datetime,
+    initial: bool = False,
+) -> BookingUpdate:
+    """Merge one utterance into a booking frame, retaining ambiguities."""
+    frame = session.frame
+    if frame is None:
+        frame = BookingFrame()
+        session.frame = frame
+
+    previous = dict(frame.slots)
+    question = session.pending_question
+    expecting_time = bool(question and question.kind == "slot" and question.expected == "start_time")
+    spoken_period = time_period(text)
+    result = extract_entities(
+        text, now=now, expected_time=expecting_time,
+        period_hint=frame.time_period,
+    )
+    if spoken_period:
+        frame.time_period = spoken_period
+    rejected_past = any(e.slot == "date" and e.status == "invalid" and e.reason for e in result.entities)
+    if rejected_past:
+        session.required_repair = "date"
+    if result.entities:
+        # New booking details make any earlier suggested times out of date.
+        frame.offered_alternatives = ()
+    explicit_correction = re.search(
+        r"\b(?:make it|change(?: it)? to|move(?: it)? to|actually|instead|rather|yes but)\b",
+        text, re.IGNORECASE,
+    ) is not None
+    # In the confirmation stage, a newly offered value is a correction even
+    # without "make it". An ambiguous correction must clear the old slot.
+    correcting = explicit_correction or (
+        session.phase == DialoguePhase.AWAITING_CONFIRMATION
+        and bool(result.entities)
+        and not text.rstrip().endswith("?")
+    )
+
+    # The duration question explicitly offers 1 or 2 hours, so these short
+    # replies are unambiguous ONLY when answering that particular question.
+    question = session.pending_question
+    if (
+        question is not None and question.kind == "slot"
+        and question.expected == "duration"
+    ):
+        short_answer = text.strip().casefold()
+        if short_answer in {"1", "one", "2", "two"}:
+            frame.slots["duration"] = 60 if short_answer in {"1", "one"} else 120
+
+    _merge_slots(session, frame, result, text, now=now, correcting=correcting,
+                 spoken_period=spoken_period, rejected_past=rejected_past)
+    validation_notice = _validate_slots(frame, now)
 
     if frame.slots["start_time"] is not None:
         frame.time_period = None
@@ -263,13 +278,14 @@ def collect_details(
             else:
                 options = [
                     readable_time(c) if missing == "start_time" and isinstance(c, str)
+                    else readable_date(c) if missing == "date" and isinstance(c, str)
                     else str(c) for c in problem.candidates
                 ]
                 notice = f"That could mean {' or '.join(options)}. "
         elif problem.status == "ambiguous" and missing == "duration":
             notice = "That could mean more than one duration. "
         elif problem.status == "unsupported":
-            notice = "That sport isn't supported. "
+            notice = "That sport isn't supported. We only have badminton and tennis courts. "
         else:
             notice = "I couldn't use that value. "
     if not changed and not result.entities and text.strip() and missing == "start_time":

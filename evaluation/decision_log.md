@@ -18,3 +18,7 @@ Do not claim that the form has been approved, sent or piloted until those action
 
 | 2026-11-23 | Use explicit period context to resolve an hour, ask for one specific value otherwise, and avoid redundant social clarification. | Coursework section 1.2: prompt design, error handling, confirmation and context. | Developer-authored acceptance tests; independent usability evidence remains pending. |
 | 2026-11-23 | Expand the questionnaire to four booking scenarios and eight stratified QA questions. | Coursework evaluation indicators: breadth, reproducibility and rigorous performance testing. | Seed 3074, question-type quotas, unique question texts. Dataset priming and historical answer quality remain limitations. No participant results yet. |
+
+| 2026-11-23 | Repair unsafe implicit identity updates, relative-date idioms and clock formats; clarify ambiguous sport spelling. | Robustness and conversational recovery indicators. | Regression tests and scripted stress testing; no participant evidence yet. |
+| 2026-11-23 | Add read-only availability and session-owned booking views; retain explicit confirmation before writes. | Transaction progressivity, confirmation and scope control. | Uses existing in-memory service; no authentication or persistence. |
+| 2026-11-23 | Tag opt-in logs with session IDs and optional pseudonymous participant codes. | Usability measurement and data minimisation. | Raw dialogue remains potentially identifying; use approved consent and private storage. |

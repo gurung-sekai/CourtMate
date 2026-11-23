@@ -53,6 +53,7 @@ def respond(
             "remember your name, and help you book a badminton or tennis court. "
             "Say 'book a court' to begin; I will ask for the date, time and duration. "
             "Please give your name before confirming. "
+            "You can check court availability or view bookings made in this conversation. "
             "You can also say 'hello' or ask 'what is my name?'."
         )
 
@@ -67,12 +68,11 @@ def respond(
 
     if intent == "AVAILABILITY":
         return (
-            "I can check availability when you make a booking, but not as a separate request yet. "
-            "Say 'book a court' to begin, or ask a question."
+            "Ask me to check availability and provide a sport, date, time and duration."
         )
 
     if intent == "VIEW_BOOKINGS":
-        return "I can't view bookings yet. I can make a new booking or answer a question."
+        return "I can show bookings confirmed in this conversation."
 
     if intent == "MODIFY_BOOKING":
         return "I can't modify bookings yet. I can make a new booking or answer a question."

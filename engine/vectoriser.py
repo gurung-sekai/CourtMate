@@ -20,6 +20,8 @@ class TfidfVectoriser:
 
     def _terms(self, text: str) -> list[str]:
         """Turn text into individual words and word pairs."""
+        # Casefold removes casing differences; bigrams keep local word order
+        # (e.g. "book court") without building a full language model.
         tokens = WORD_PATTERN.findall(text.casefold())
         terms = []
         for n in range(self.ngram_range[0], self.ngram_range[1] + 1):
@@ -50,10 +52,13 @@ class TfidfVectoriser:
         if not all(isinstance(d, str) for d in training + background):
             raise TypeError("All documents must be strings.")
 
-        # Background texts affect word importance but are not search results.
+        # QA questions expand the IDF reference corpus so common conversational
+        # words are not overvalued in the small intent-training corpus. Only
+        # intent examples remain searchable; QA is routed separately.
         corpus = training + background
         document_frequencies: dict[str, int] = {}
         for document in corpus:
+            # Document frequency counts presence, not repetitions in one text.
             for term in set(self._terms(document)):
                 document_frequencies[term] = (
                     document_frequencies.get(term, 0) + 1
@@ -62,6 +67,7 @@ class TfidfVectoriser:
             raise ValueError("No usable terms found.")
 
         total_documents = len(corpus)
+        # Lab 1: IDF(t) = ln(N / df(t)); ubiquitous words have zero weight.
         new_idf = {
             term: math.log(total_documents / frequency)
             for term, frequency in document_frequencies.items()
@@ -86,6 +92,8 @@ class TfidfVectoriser:
             weights: dict[str, float] = {}
             for term, frequency in frequencies.items():
                 idf = self.idf_.get(term)
+                # TF(t,d) = ln(1 + count(t,d)); multiplying by IDF dampens
+                # repetition and emphasises distinctive terms. Ignore unseen terms.
                 if idf is not None and idf > 0:
                     weights[term] = math.log(1 + frequency) * idf
             vectors.append(weights)
@@ -97,6 +105,8 @@ class TfidfVectoriser:
         vector_b: dict[str, float]
     ) -> float:
         """Calculate cosine similarity between sparse vectors."""
+        # Cosine = dot(a,b) / (||a|| ||b||), reducing length dependence.
+        # Sparse dictionaries avoid constructing dense vectors for every word.
         dot_product = sum(
             weight * vector_b.get(term, 0.0)
             for term, weight in vector_a.items()

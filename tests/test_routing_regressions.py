@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 from engine.matcher_factory import build_matcher
 from engine.qa_retriever import QARetriever
-from main import extract_name, main
+from engine.identity import extract_name
+from main import main
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,7 +69,8 @@ class TestRoutingRegressions(unittest.TestCase):
                 self.assertIsNone(extract_name(phrase))
         self.assertEqual(extract_name("Hi, my name is james"), "James")
         self.assertEqual(extract_name("Hello I'm Laura"), "Laura")
-        self.assertEqual(extract_name("I'm Laura"), "Laura")
+        self.assertEqual(extract_name("I'm Laura", awaiting_name=True), "Laura")
+        self.assertIsNone(extract_name("I'm Laura"))
         for phrase in ("I'm tired", "I'm fine", "I'm a student"):
             with self.subTest(phrase=phrase):
                 self.assertIsNone(extract_name(phrase))

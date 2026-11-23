@@ -3,7 +3,8 @@
 
 import unittest
 
-from main import extract_name, respond, small_talk_response
+from engine.identity import extract_name
+from engine.nlg import respond, small_talk_response
 
 
 class TestDialogue(unittest.TestCase):

@@ -55,7 +55,10 @@ class IntentMatcher:
             self.examples, background_documents=background_questions
         )
 
-        # The background corpus affects IDF, but is never an intent example.
+        # 0.20 rejects weak coverage-weighted similarities; 0.05 identifies
+        # near-ties between different intent labels. These are initial heuristic
+        # settings, not calibrated probabilities; evaluate on development data
+        # before tuning and keep the held-out set untouched.
         self.threshold = threshold
         self.margin = margin
 
@@ -79,13 +82,16 @@ class IntentMatcher:
             for term in self.vectoriser._terms(text)
             if " " not in term
         }
+        # Penalise a tiny overlap with known intent vocabulary: a long unrelated
+        # QA question containing "book" should not be a confident booking intent.
         coverage = (
             len(words & self.known_words) / len(words)
             if words else 0.0
         )
 
         matches = self.vectoriser.search(text, top_k=len(self.examples))
-        # Store each intent's best score and matching example index.
+        # Compare the best example per label, not the top two examples overall;
+        # two paraphrases of the same intent should not create a false ambiguity.
         best_matches: dict[str, tuple[float, int]] = {}
 
         for index, similarity in matches:

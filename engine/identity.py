@@ -5,7 +5,8 @@ import re
 # Recognise clear name statements without treating every
 # sentence containing "I am" as a person's name.
 NAME_PATTERN = re.compile(
-    r"(?:(?:hi|hello|hey)[!,.]?\s+)?"
+    # Explicit name commands may follow a conversational repair marker.
+    r"(?:(?:hi|hello|hey|actually|no|sorry|oh)[!,.]?\s+)*"
     r"(?:my name is|call me)\s+"
     r"([A-Za-z]+(?:[-'][A-Za-z]+)*"
     r"(?:\s+[A-Za-z]+(?:[-'][A-Za-z]+)*)?)[.!]?",
@@ -36,14 +37,19 @@ INVALID_NAME_WORDS = {
 }
 
 
-def extract_name(message: str) -> str | None:
+def extract_name(message: str, *, awaiting_name: bool = False,
+                 known_name: str | None = None) -> str | None:
     """Recognise a name without confusing it with a command."""
     clean = message.strip()
     match = NAME_PATTERN.fullmatch(clean)
     implicit_intro = False
-    if not match:
-        match = INTRO_NAME_PATTERN.fullmatch(clean)
-        implicit_intro = match is not None
+    if not match and known_name is None:
+        # A bare self-description is not identity evidence outside a name question.
+        # A greeting-prefixed introduction is an explicit introduction in context.
+        greeted = re.match(r"^(?:hi|hello|hey)[!,.]?\s+", clean, re.I)
+        if awaiting_name or greeted:
+            match = INTRO_NAME_PATTERN.fullmatch(clean)
+            implicit_intro = match is not None
     if not match:
         return None
 
