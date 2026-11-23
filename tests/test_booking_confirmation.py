@@ -196,8 +196,8 @@ class TestBookingConfirmation(unittest.TestCase):
         self.occupy_requested_courts()
         turn = self.bot.process("yes")
         self.assertEqual(turn.action, "booking_unavailable")
-        self.assertIn("1. 19:00", turn.response)
-        self.assertIn("2. 17:00", turn.response)
+        self.assertIn("1. 7pm", turn.response)
+        self.assertIn("2. 5pm", turn.response)
         self.assertEqual(
             self.bot.session.frame.offered_alternatives,
             ("19:00", "17:00", "20:00"),
