@@ -157,7 +157,7 @@ class TestBookingCollection(unittest.TestCase):
         self.assertEqual(turn.action, "fill_slot")
         self.assertEqual(self.bot.session.frame.slots["start_time"], "20:00")
         self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
-        self.assertIn("No booking has been made", turn.response)
+        self.assertIn("No reservation has been made", turn.response)
 
     def test_at_7_resolves_to_evening(self):
         turn = self.bot.process("Book tennis tomorrow at 7 for an hour")
@@ -189,7 +189,7 @@ class TestBookingCollection(unittest.TestCase):
         turn = self.bot.process("Book tennis tomorrow at 9pm for 2 hours")
         self.assertEqual(self.bot.session.pending_question.expected, "start_time")
         self.assertIsNone(self.bot.session.frame.slots["start_time"])
-        self.assertIn("20:00", turn.response)
+        self.assertIn("8pm", turn.response)
 
     def test_end_at_closing_is_acceptable(self):
         self.bot.process("Book tennis tomorrow at 9pm for an hour")
@@ -227,7 +227,7 @@ class TestBookingCollection(unittest.TestCase):
         self.assertIsNone(self.bot.session.frame.slots["start_time"])
         self.assertEqual(self.bot.session.pending_question.expected, "start_time")
         self.assertIn("8am", turn.response)
-        self.assertIn("20:00", turn.response)
+        self.assertIn("8pm", turn.response)
 
     def test_invalid_draft_duration_correction_clears_stale_duration(self):
         self.bot.process("Book tennis tomorrow at 6pm for an hour")
@@ -329,8 +329,8 @@ class TestBookingCollection(unittest.TestCase):
         self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
         self.assertIsNone(self.bot.session.frame.slots["start_time"])
         self.assertEqual(self.bot.session.pending_question.expected, "start_time")
-        self.assertIn("08:00", turn.response)
-        self.assertIn("20:00", turn.response)
+        self.assertIn("8am", turn.response)
+        self.assertIn("8pm", turn.response)
 
     def test_cancellation_question_is_not_task_switch(self):
         for draft in (
