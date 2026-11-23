@@ -168,7 +168,7 @@ class TestBookingCollection(unittest.TestCase):
         turn = self.bot.process("Book tennis tomorrow at 8 for an hour")
         self.assertIsNone(self.bot.session.frame.slots["start_time"])
         self.assertEqual(self.bot.session.pending_question.expected, "start_time")
-        self.assertIn("20:00", turn.response)
+        self.assertIn("8pm", turn.response)
 
     def test_duration_rejected_during_collection(self):
         turn = self.bot.process("Book tennis tomorrow at 6pm for 90 minutes")
@@ -226,7 +226,7 @@ class TestBookingCollection(unittest.TestCase):
         self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
         self.assertIsNone(self.bot.session.frame.slots["start_time"])
         self.assertEqual(self.bot.session.pending_question.expected, "start_time")
-        self.assertIn("08:00", turn.response)
+        self.assertIn("8am", turn.response)
         self.assertIn("20:00", turn.response)
 
     def test_invalid_draft_duration_correction_clears_stale_duration(self):
