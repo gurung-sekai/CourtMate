@@ -21,6 +21,7 @@ class EntityMatch:
     value: SlotValue | None
     status: EntityStatus
     candidates: tuple[SlotValue, ...] = ()
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,9 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
 # UK day/month[/year], and the simple relative dates used in this stage.
 DATE_PATTERN = re.compile(
     r"\b(?:today|tomorrow)\b"
+    r"|\b(?P<past_relative>yesterday)\b"
+    r"|\b(?P<last_weekday>last\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
+    r"|\b(?P<ago_count>\d+)\s+(?P<ago_unit>days?|weeks?)\s+ago\b"
     r"|\b(?P<weekday>(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
     r"|\b(?:the\s+)?(?P<named_day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?"
     r"(?P<named_month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b"
@@ -126,8 +130,22 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
         original = match.group()
         relative = original.casefold()
         resolved_date: date | None = None
+        past_reference = False
 
-        if relative == "today":
+        if match.group("past_relative") is not None:
+            resolved_date = now.date() - timedelta(days=1)
+            past_reference = True
+        elif match.group("last_weekday") is not None:
+            weekday = match.group("last_weekday").casefold().split()[-1]
+            days_back = (now.weekday() - WEEKDAYS[weekday]) % 7 or 7
+            resolved_date = now.date() - timedelta(days=days_back)
+            past_reference = True
+        elif match.group("ago_count") is not None:
+            amount = int(match.group("ago_count"))
+            multiplier = 7 if match.group("ago_unit").casefold().startswith("week") else 1
+            resolved_date = now.date() - timedelta(days=amount * multiplier)
+            past_reference = True
+        elif relative == "today":
             resolved_date = now.date()
         elif relative == "tomorrow":
             resolved_date = now.date() + timedelta(days=1)
@@ -182,12 +200,14 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
                 text=original,
                 span=match.span(),
                 value=resolved_date.isoformat() if resolved_date else None,
-                status="resolved" if resolved_date else "invalid",
+                status="invalid" if past_reference or resolved_date is None else "resolved",
+                reason="That date is in the past. Which date would you like?" if past_reference else None,
             )
         )
 
     options = tuple(dict.fromkeys(
-        entity.value for entity in entities if entity.value is not None
+        entity.value for entity in entities
+        if entity.status == "resolved" and entity.value is not None
     ))
     if len(options) > 1:
         entities = [
@@ -197,6 +217,9 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
         ]
 
     return tuple(entities)
+
+
+VAGUE_TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re.IGNORECASE)
 
 
 HOUR_WORDS = {
@@ -317,6 +340,15 @@ def extract_times(text: str) -> tuple[EntityMatch, ...]:
                 candidates=candidates,
             )
         )
+
+    # A period of the day is contextual information, not a bookable clock time.
+    # Keep its source span and ambiguity so the dialogue can ask a useful question.
+    if not entities:
+        for match in VAGUE_TIME_PATTERN.finditer(text):
+            entities.append(EntityMatch(
+                slot="start_time", text=match.group(), span=match.span(),
+                value=None, status="ambiguous",
+            ))
 
     options = tuple(sorted({
         option
