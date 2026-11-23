@@ -44,8 +44,8 @@ def pending_prompt(question: PendingQuestion) -> str:
         return SLOT_PROMPTS[question.expected]
     if question.kind == "confirm":
         return (
-            "Reply 'yes' to confirm this draft or 'no' to discard it. "
-            "You can also correct a booking detail before confirming."
+            "Reply 'yes' to book, or tell me what to change. "
+            "Say 'discard draft' to stop without booking."
         )
     raise ValueError("Choice questions are handled by the dialogue manager.")
 
@@ -181,7 +181,8 @@ def collect_details(
             response=(
                 f"I've recorded the following draft: {summary}. "
                 "No reservation has been made. "
-                "Reply 'yes' to confirm, 'no' to discard, or correct a detail."
+                "Reply 'yes' to book, or tell me what to change. "
+                "Say 'discard draft' to stop."
             ),
             action="start_booking" if initial else "await_confirmation",
         )
@@ -220,6 +221,14 @@ def collect_details(
             notice = "That sport isn't supported. "
         else:
             notice = "I couldn't use that value. "
+    if prior.attempts == 2:
+        examples = {
+            "sport": "For example, 'tennis'. ",
+            "date": "For example, 'tomorrow'. ",
+            "start_time": "For example, '6pm'. ",
+            "duration": "For example, '1 hour'. ",
+        }
+        notice += examples[missing]
     if prior.attempts >= 3:
         notice += "You can type 'start over' to abandon the draft. "
 

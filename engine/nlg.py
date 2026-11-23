@@ -23,15 +23,23 @@ def respond(
     intent: str,
     message: str,
     name: str | None,
-    response_key: str | None = None
+    response_key: str | None = None,
+    *,
+    hour: int | None = None,
 ) -> str:
     """Choose a response based on the user's recognised intent."""
 
     if intent == "GREETING":
+        # The session clock enables time-aware personalisation (Conv Design Lab 2.3).
+        greeting = (
+            "Good morning" if hour is not None and 5 <= hour < 12 else
+            "Good afternoon" if hour is not None and 12 <= hour < 18 else
+            "Good evening" if hour is not None else "Hello"
+        )
         if name:
-            return f"Hello again, {name}! How can I help?"
+            return f"{greeting}, {name}! How can I help?"
 
-        return "Hello! What's your name? You can say 'my name is Alex'."
+        return f"{greeting}! What's your name? You can say 'my name is Alex'."
 
     if intent == "GET_NAME":
         if name:
@@ -54,7 +62,7 @@ def respond(
     if intent == "BOOK":
         return (
             "I understand you want to book a sports court. "
-            "The booking feature is coming soon!"
+            "Say 'book a court' to start a booking."
         )
 
     if intent == "AVAILABILITY":

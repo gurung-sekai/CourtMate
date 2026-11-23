@@ -1,4 +1,3 @@
-
 {
   "intents": [
     {
@@ -44,10 +43,10 @@
         "bye",
         "see you later",
         "talk to you later",
-        "that's all thanks",
         "i'm done for now",
         "exit",
-        "quit"
+        "quit",
+        "farewell"
       ]
     },
     {

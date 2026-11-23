@@ -25,6 +25,9 @@ EXIT_PHRASES = {
 }
 
 RESET_PHRASES = {"start over", "restart", "never mind"}
+HELP_PHRASES = {"help", "what can i say", "what can i do", "what can you do"}
+AFFIRMATIONS = {"yes", "yes please", "yeah", "yep", "confirm", "go ahead", "book it"}
+DISCARD_PHRASES = {"discard", "discard draft", "discard booking", "abandon draft"}
 
 # An ordinal without an active question must never be answered by general QA.
 CONTEXT_REFERENCE = re.compile(
@@ -243,7 +246,12 @@ class DialogueManager:
             return name_turn
 
         extraction = extract_entities(message, now=self.clock())
-        if not extraction.entities and message.endswith("?") and len(message.split()) >= 3:
+        # A question or an instruction-like digression can be answered without
+        # changing the booking. Do not reinterpret short slot answers as detours.
+        if not extraction.entities and len(message.split()) >= 3 and (
+            message.endswith("?")
+            or message.casefold().startswith(("what ", "how ", "who ", "can ", "could "))
+        ):
             detour = self._detour_turn(
                 message, question, excluded_intents={"BOOK", "GOODBYE"},
             )
@@ -260,8 +268,7 @@ class DialogueManager:
         """Confirm a validated draft only on an unambiguous user 'yes'."""
         command = message.casefold().strip(" .!?")
 
-        if command == "no":
-            # An explicit refusal discards only the unfinished draft.
+        if command in DISCARD_PHRASES:
             self.session.frame = None
             self.session.phase = DialoguePhase.IDLE
             self.session.pending_question = None
@@ -272,7 +279,19 @@ class DialogueManager:
                 action="abandon_booking",
             )
 
-        if command == "yes":
+        if command == "no":
+            return DialogueTurn(
+                response=(
+                    "Nothing has been booked. Would you like to change the "
+                    "sport, date, time or duration, or 'discard draft'?"
+                ),
+                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                action="reprompt",
+            )
+
+        # Only whole-message approval can create a reservation.
+        # A question such as 'yes?' never counts as confirmation.
+        if command in AFFIRMATIONS and not message.endswith("?"):
             frame = self.session.frame
             assert frame is not None
 
@@ -408,7 +427,10 @@ class DialogueManager:
 
         question.attempts += 1
         return DialogueTurn(
-            response=pending_prompt(question),
+            response=(
+                "I haven't booked anything because I need a clear confirmation. "
+                + pending_prompt(question)
+            ),
             interpretation=Interpretation(text=message, kind="unknown"),
             action="reprompt",
         )
@@ -581,11 +603,16 @@ class DialogueManager:
                 action="abandon_booking" if had_booking else "reset_context",
             )
 
-        if command == "help":
-            answer = respond("HELP", message, self.session.name)
-            if self.session.pending_question is not None:
-                question = self.session.pending_question
-                answer += "\n" + self._question_prompt(question)
+        if command in HELP_PHRASES:
+            question = self.session.pending_question
+            if question is None:
+                answer = respond("HELP", message, self.session.name)
+            else:
+                answer = (
+                    "I can help you finish this step. "
+                    + self._question_prompt(question)
+                    + " You can give a different value or type 'start over'."
+                )
             return DialogueTurn(
                 response=answer,
                 interpretation=Interpretation(text=message, kind="intent", intent="HELP"),
@@ -621,7 +648,11 @@ class DialogueManager:
             if qa_turn is not None:
                 return qa_turn
             return DialogueTurn(
-                response="Sorry, I couldn't find an answer. Try asking for help.",
+                response=(
+                    "I couldn't match that request. I can book badminton or tennis "
+                    "courts and answer questions from my knowledge dataset. "
+                    "Try 'book a tennis court tomorrow at 6pm' or 'help'."
+                ),
                 interpretation=interpretation,
                 action="fallback",
             )
@@ -653,6 +684,7 @@ class DialogueManager:
             response=respond(
                 result.intent, message, self.session.name,
                 response_key=result.response_key,
+                hour=self.clock().hour if result.intent == "GREETING" else None,
             ),
             interpretation=interpretation,
             action="intent_response",
