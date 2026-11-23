@@ -8,6 +8,7 @@ from datetime import timezone
 from engine.uk_clock import to_uk_time
 
 from engine.booking_dialogue import collect_details, pending_prompt
+from engine.booking_nlg import readable_time, readable_duration
 from engine.booking_service import BookingService
 from engine.cancellation import cancellation_kind
 from engine.entity_extractor import extract_entities
@@ -28,6 +29,7 @@ RESET_PHRASES = {"start over", "restart", "never mind"}
 HELP_PHRASES = {"help", "what can i say", "what can i do", "what can you do"}
 AFFIRMATIONS = {"yes", "yes please", "yeah", "yep", "confirm", "go ahead", "book it"}
 DISCARD_PHRASES = {"discard", "discard draft", "discard booking", "abandon draft"}
+REPEAT_PHRASES = {"book another one", "another court", "same again", "book another court"}
 
 # An ordinal without an active question must never be answered by general QA.
 CONTEXT_REFERENCE = re.compile(
@@ -237,10 +239,29 @@ class DialogueManager:
 
     def _start_booking(self, message: str, *, resolved_choice: bool = False) -> DialogueTurn:
         """Open a draft and begin collecting missing booking details."""
+        repeat = (
+            message.casefold().strip(" .!?") in REPEAT_PHRASES
+            and self.session.last_confirmed_sport is not None
+            and self.session.last_confirmed_duration is not None
+        )
         self.session.frame = BookingFrame()
+        self.session.required_repair = None
+        if repeat:
+            self.session.frame.slots["sport"] = self.session.last_confirmed_sport
+            self.session.frame.slots["duration"] = self.session.last_confirmed_duration
         self.session.pending_question = None
         self.session.suspended_question = None
         update = collect_details(self.session, message, now=self.clock(), initial=True)
+        if repeat:
+            person = f", {self.session.name}" if self.session.name else ""
+            update = type(update)(
+                response=(
+                    f"Another {self.session.last_confirmed_sport} court for "
+                    f"{readable_duration(self.session.last_confirmed_duration)}{person}? "
+                    + update.response
+                ),
+                action=update.action,
+            )
         return DialogueTurn(
             response=update.response,
             interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
@@ -285,17 +306,6 @@ class DialogueManager:
         """Confirm a validated draft only on an unambiguous user 'yes'."""
         command = message.casefold().strip(" .!?")
 
-        if command in DISCARD_PHRASES:
-            self.session.frame = None
-            self.session.phase = DialoguePhase.IDLE
-            self.session.pending_question = None
-            self.session.suspended_question = None
-            return DialogueTurn(
-                response="Draft discarded. No court was booked.",
-                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
-                action="abandon_booking",
-            )
-
         if command == "no":
             return DialogueTurn(
                 response=(
@@ -329,6 +339,9 @@ class DialogueManager:
             # of confirmation. This is the ONLY dialogue path that creates a booking.
             result = self.booking_service.create_booking(self.session.name, frame)
             if result.success:
+                self.session.last_confirmed_sport = result.booking.sport
+                self.session.last_confirmed_duration = result.booking.duration
+                self.session.required_repair = None
                 self.session.frame = None
                 self.session.phase = DialoguePhase.IDLE
                 self.session.pending_question = None
@@ -365,7 +378,7 @@ class DialogueManager:
             frame.offered_alternatives = alternatives
             if alternatives:
                 choices = ", ".join(
-                    f"{index}. {time}"
+                    f"{index}. {readable_time(time)}"
                     for index, time in enumerate(alternatives, start=1)
                 )
                 guidance = (
@@ -381,7 +394,7 @@ class DialogueManager:
             return DialogueTurn(
                 response=(
                     result.message + guidance
-                    + " No new reservation has been made. "
+                    + " No booking has been made. "
                     "Type 'start over' to discard this draft."
                 ),
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
@@ -415,7 +428,7 @@ class DialogueManager:
                     self.session, f"change to {chosen_time}", now=self.clock()
                 )
                 return DialogueTurn(
-                    response=f"Option {selection + 1} is {chosen_time}. {update.response}",
+                    response=f"Option {selection + 1} is {readable_time(chosen_time)}. {update.response}",
                     interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                     action="select_alternative",
                 )
@@ -432,12 +445,15 @@ class DialogueManager:
             update = collect_details(self.session, message, now=self.clock())
             needs_clarification = self.session.phase == DialoguePhase.COLLECTING
             prefix = (
-                "I need to clarify that change. No booking has been made. "
+                "I need to clarify that change. "
                 if needs_clarification
-                else "I've updated the draft where possible. No booking has been made. "
+                else "I've updated the draft. "
             )
             return DialogueTurn(
-                response=prefix + update.response,
+                response=(prefix + update.response + (
+                "" if "No reservation has been made" in update.response
+                else " No booking has been made."
+            )),
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                 action="reprompt" if needs_clarification else "fill_slot",
             )
@@ -600,6 +616,7 @@ class DialogueManager:
             self.session.pending_question = None
             self.session.suspended_question = None
             self.session.frame = None
+            self.session.required_repair = None
             self.session.phase = DialoguePhase.IDLE
             return DialogueTurn(
                 response=f"Goodbye, {name or 'friend'}!",
@@ -608,11 +625,26 @@ class DialogueManager:
                 should_exit=True,
             )
 
+        if command in DISCARD_PHRASES:
+            had_booking = self.session.frame is not None
+            self.session.pending_question = None
+            self.session.suspended_question = None
+            self.session.frame = None
+            self.session.required_repair = None
+            self.session.phase = DialoguePhase.IDLE
+            return DialogueTurn(
+                response=("Draft discarded. No booking has been made."
+                          if had_booking else "There is no draft to discard."),
+                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
+                action="abandon_booking" if had_booking else "reset_context",
+            )
+
         if command in RESET_PHRASES:
             had_booking = self.session.frame is not None
             self.session.pending_question = None
             self.session.suspended_question = None
             self.session.frame = None
+            self.session.required_repair = None
             self.session.phase = DialoguePhase.IDLE
             return DialogueTurn(
                 response="Okay, I've cleared the current task. How can I help?",
@@ -646,6 +678,18 @@ class DialogueManager:
         if CONTEXT_REFERENCE.fullmatch(command):
             return DialogueTurn(
                 response="Which option are you referring to? Please tell me what you'd like to do.",
+                interpretation=Interpretation(text=message, kind="unknown"),
+                action="fallback",
+            )
+
+        if command in REPEAT_PHRASES:
+            if self.session.last_confirmed_sport:
+                return self._start_booking(message)
+            return DialogueTurn(
+                response=(
+                    "I don't have a confirmed booking to repeat yet. "
+                    "Say 'book a court' to start a new booking."
+                ),
                 interpretation=Interpretation(text=message, kind="unknown"),
                 action="fallback",
             )

@@ -31,5 +31,5 @@ class DurationTests(unittest.TestCase):
         issue = self.check(60, "21:30")[0]
         self.assertEqual(issue.code, "booking_exceeds_closing")
         self.assertEqual(issue.field, "start_time")
-        self.assertIn("21:00", issue.message)
+        self.assertIn("9pm", issue.message)
         self.assertEqual(self.check(120, "20:30")[0].code, "booking_exceeds_closing")

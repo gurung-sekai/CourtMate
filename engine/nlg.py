@@ -72,15 +72,15 @@ def respond(
         )
 
     if intent == "VIEW_BOOKINGS":
-        return "Viewing saved bookings isn't available yet."
+        return "I can't view bookings yet. I can make a new booking or answer a question."
 
     if intent == "MODIFY_BOOKING":
-        return "Changing bookings isn't implemented yet."
+        return "I can't modify bookings yet. I can make a new booking or answer a question."
 
     if intent == "CANCEL_BOOKING":
         return (
-            "I understand you want to cancel a booking. "
-            "No booking has been cancelled."
+            "I can't cancel bookings yet. "
+            "I can make a new booking or answer a question."
         )
 
     return "I'm not sure how to help with that yet."

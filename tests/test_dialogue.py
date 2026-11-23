@@ -76,7 +76,7 @@ class TestDialogue(unittest.TestCase):
         )
 
         self.assertIn("Say 'book a court'", booking)
-        self.assertIn("No booking has been cancelled", cancellation)
+        self.assertIn("can't cancel bookings yet", cancellation)
 
 
 if __name__ == "__main__":
