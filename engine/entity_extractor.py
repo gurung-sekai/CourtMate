@@ -5,6 +5,8 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Literal
 
+from engine.uk_clock import to_uk_time
+
 
 SlotName = Literal["sport", "date", "start_time", "duration"]
 EntityStatus = Literal["resolved", "ambiguous", "unsupported", "invalid"]
@@ -93,7 +95,8 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
 
 # UK day/month[/year], and the simple relative dates used in this stage.
 DATE_PATTERN = re.compile(
-    r"\b(?:today|tomorrow)\b"
+    r"\b(?:today|tomorrow|tonight)\b"
+    r"|\b(?P<last_week>last\s+week)\b"
     r"|\b(?P<past_relative>yesterday)\b"
     r"|\b(?P<last_weekday>last\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
     r"|\b(?P<ago_count>\d+)\s+(?P<ago_unit>days?|weeks?)\s+ago\b"
@@ -125,6 +128,7 @@ MONTHS = {
 def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
     """Normalise dates to ISO strings using the provided local clock."""
     entities = []
+    now = to_uk_time(now)
 
     for match in DATE_PATTERN.finditer(text):
         original = match.group()
@@ -132,7 +136,10 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
         resolved_date: date | None = None
         past_reference = False
 
-        if match.group("past_relative") is not None:
+        if match.group("last_week") is not None:
+            # A past week is not one particular date.
+            past_reference = True
+        elif match.group("past_relative") is not None:
             resolved_date = now.date() - timedelta(days=1)
             past_reference = True
         elif match.group("last_weekday") is not None:
@@ -145,7 +152,7 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
             multiplier = 7 if match.group("ago_unit").casefold().startswith("week") else 1
             resolved_date = now.date() - timedelta(days=amount * multiplier)
             past_reference = True
-        elif relative == "today":
+        elif relative in {"today", "tonight"}:
             resolved_date = now.date()
         elif relative == "tomorrow":
             resolved_date = now.date() + timedelta(days=1)
@@ -193,6 +200,10 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
                     if candidate >= now.date():
                         resolved_date = candidate
                         break
+                    if explicit_year is not None:
+                        resolved_date = candidate
+                        past_reference = True
+                        break
 
         entities.append(
             EntityMatch(
@@ -201,7 +212,7 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
                 span=match.span(),
                 value=resolved_date.isoformat() if resolved_date else None,
                 status="invalid" if past_reference or resolved_date is None else "resolved",
-                reason="That date is in the past. Which date would you like?" if past_reference else None,
+                reason="That date is in the past." if past_reference else None,
             )
         )
 
@@ -220,6 +231,24 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
 
 
 VAGUE_TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re.IGNORECASE)
+
+# Periods constrain a supplied clock hour; they never supply one themselves.
+PERIOD_HOURS = {
+    "morning": range(0, 12),
+    "afternoon": range(12, 17),
+    "evening": range(17, 24),
+    "tonight": range(17, 24),
+}
+
+
+def time_period(text: str) -> str | None:
+    """Return a single non-negated period, or None for competing periods."""
+    periods = {
+        match.group().casefold()
+        for match in VAGUE_TIME_PATTERN.finditer(text)
+        if not re.search(r"\b(?:not|no|instead of)\s*$", text[:match.start()], re.I)
+    }
+    return next(iter(periods)) if len(periods) == 1 else None
 
 
 HOUR_WORDS = {
@@ -251,9 +280,34 @@ def format_time(hour: int, minute: int) -> str:
     return f"{hour:02d}:{minute:02d}"
 
 
-def extract_times(text: str) -> tuple[EntityMatch, ...]:
-    """Extract clock times; preserve AM/PM ambiguities instead of guessing."""
+def extract_times(
+    text: str, *, expected_time: bool = False, period_hint: str | None = None,
+) -> tuple[EntityMatch, ...]:
+    """Extract times, using a known period only to constrain ambiguous hours."""
     entities = []
+    explicit_period = time_period(text)
+    period = explicit_period or period_hint
+    # Bare numbers are clock replies only when the dialogue asks for a time.
+    if expected_time and re.fullmatch(r"\s*\d{1,2}\s*[.!]?\s*", text):
+        bare = re.search(r"\d{1,2}", text)
+        hour = int(bare.group())
+        if not 1 <= hour <= 23:
+            return (EntityMatch("start_time", bare.group(), bare.span(),
+                                None, "invalid"),)
+        candidates = (
+            (format_time(hour % 12, 0), format_time(hour % 12 + 12, 0))
+            if hour <= 12 else (format_time(hour, 0),)
+        )
+        if period:
+            candidates = tuple(c for c in candidates
+                               if int(c[:2]) in PERIOD_HOURS[period])
+        return (EntityMatch(
+            "start_time", bare.group(), bare.span(),
+            candidates[0] if len(candidates) == 1 else None,
+            "resolved" if len(candidates) == 1 else "ambiguous",
+            candidates if len(candidates) != 1 else (),
+            "That hour does not match the requested period." if not candidates else None,
+        ),)
 
     # Avoid treating the end of "from 6 to 8pm" as its start time.
     range_pattern = re.compile(
@@ -327,6 +381,18 @@ def extract_times(text: str) -> tuple[EntityMatch, ...]:
                     format_time(hour % 12 + 12, minute),
                 )
 
+        reason = None
+        if status == "ambiguous" and candidates and period:
+            candidates = tuple(c for c in candidates
+                               if int(c[:2]) in PERIOD_HOURS[period])
+            if len(candidates) == 1:
+                value, status, candidates = candidates[0], "resolved", ()
+            elif not candidates:
+                status = "invalid"
+                reason = "That hour does not match the requested period."
+        elif value is not None and explicit_period and int(value[:2]) not in PERIOD_HOURS[explicit_period]:
+            value, status = None, "invalid"
+            reason = "That time does not match the requested period."
         if end_time_context:
             value, status, candidates = None, "invalid", ()
 
@@ -338,6 +404,7 @@ def extract_times(text: str) -> tuple[EntityMatch, ...]:
                 value=value,
                 status=status,
                 candidates=candidates,
+                reason=reason,
             )
         )
 
@@ -533,7 +600,10 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     return tuple(sorted(entities, key=lambda entity: entity.span[0]))
 
 
-def extract_entities(text: str, *, now: datetime) -> ExtractionResult:
+def extract_entities(
+    text: str, *, now: datetime, expected_time: bool = False,
+    period_hint: str | None = None,
+) -> ExtractionResult:
     """Combine independent entity extractors, retaining source positions."""
     if not isinstance(text, str):
         raise TypeError("Input must be a string.")
@@ -543,7 +613,7 @@ def extract_entities(text: str, *, now: datetime) -> ExtractionResult:
     entities = (
         *extract_sports(text),
         *extract_dates(text, now),
-        *extract_times(text),
+        *extract_times(text, expected_time=expected_time, period_hint=period_hint),
         *extract_durations(text),
     )
 

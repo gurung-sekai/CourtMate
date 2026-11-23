@@ -20,6 +20,8 @@ class BookingFrame:
     task: str = "BOOK"
     # Available times offered after a booking conflict.
     offered_alternatives: tuple[str, ...] = ()
+    # A period is a constraint, not an exact start time. It belongs to this draft.
+    time_period: str | None = None
     slots: dict[str, str | int | None] = field(
         default_factory=lambda: {
             "sport": None,

@@ -84,7 +84,8 @@ class TestConversationFixes(unittest.TestCase):
         for phrase in ("morning", "afternoon", "evening", "tonight"):
             with self.subTest(phrase=phrase):
                 extraction = extract_entities(phrase, now=NOW)
-                self.assertEqual(extraction.entities[0].status, "ambiguous")
+                times = [e for e in extraction.entities if e.slot == "start_time"]
+                self.assertEqual(times[0].status, "ambiguous")
                 self.assertNotIn("start_time", extraction.values)
 
     def test_evening_booking_prompts_without_guessing(self):

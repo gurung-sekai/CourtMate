@@ -162,7 +162,8 @@ class DialogueManager:
         """Repeat the question that is currently waiting for an answer."""
         if question.kind == "choice":
             return self._choice_prompt(question)
-        return pending_prompt(question)
+        frame = self.session.frame
+        return pending_prompt(question, frame.time_period if frame else None)
 
     def _name_turn(
         self, message: str, question: PendingQuestion | None = None,
@@ -671,6 +672,13 @@ class DialogueManager:
         if self.session.pending_question is not None:
             return self._handle_pending(message)
 
+        if command in AFFIRMATIONS or command == "no":
+            return DialogueTurn(
+                response="There's nothing waiting for confirmation. Say 'book a court' to begin.",
+                interpretation=Interpretation(text=message, kind="unknown"),
+                action="fallback",
+            )
+
         name_turn = self._name_turn(message)
         if name_turn is not None:
             return name_turn
@@ -701,6 +709,14 @@ class DialogueManager:
             if "sport" in entities.values or re.search(r"\bcourt\b", message, re.IGNORECASE):
                 return self._start_booking(message)
 
+        # Explicit requests to move an existing reservation are not cancellation.
+        if re.search(r"\b(?:move|reschedule|modify|change)\b.*\b(?:booking|reservation)\b", message, re.I):
+            return DialogueTurn(
+                response=respond("MODIFY_BOOKING", message, self.session.name),
+                interpretation=Interpretation(text=message, kind="intent", intent="MODIFY_BOOKING"),
+                action="intent_response",
+            )
+
         result = self.matcher.predict(message)
         interpretation = Interpretation.from_intent_result(message, result)
 
@@ -719,6 +735,15 @@ class DialogueManager:
             )
 
         if result.status == "ambiguous":
+            # Both social intents are reversible and harmless. A neutral reply
+            # is cheaper than a clarification turn; transactional ambiguity is not.
+            if set(result.alternatives) == {"GREETING", "SMALL_TALK"}:
+                person = f", {self.session.name}" if self.session.name else ""
+                return DialogueTurn(
+                    response=f"Hello{person}! How can I help?",
+                    interpretation=interpretation,
+                    action="intent_response",
+                )
             self.session.pending_question = PendingQuestion(
                 kind="choice",
                 expected=result.alternatives,
