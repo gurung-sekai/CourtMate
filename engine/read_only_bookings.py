@@ -60,10 +60,19 @@ def availability_update(session: SessionState, service: BookingService,
     available = [length for length in lengths if service.find_available(
         sport, day, start, length, owner=session.name)]
     if available and not complete:
-        options = "1 or 2 hours" if len(available) == 2 else readable_duration(available[0])
+        if len(available) == 1:
+            # A sole option is a proposal, not consent to book it.
+            length = available[0]
+            session.pending_question.on_resolve = f"accept_duration_{length}"
+            return BookingUpdate(
+                f"Yes, {context} is available for {readable_duration(length)} only. "
+                f"Would you like it for {readable_duration(length)}? Reply yes or no.",
+                update.action,
+            )
+        session.pending_question.on_resolve = "fill_slot"
         return BookingUpdate(
-            f"Yes, {context} is available for {options}. "
-            f"How long would you like it for: {options}?", update.action)
+            f"Yes, {context} is available for 1 or 2 hours. "
+            "How long would you like it for: 1 or 2 hours?", update.action)
     if available:
         frame.task = "BOOK"
         return BookingUpdate(

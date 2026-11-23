@@ -182,9 +182,13 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
         elif match.group("weekday") is not None:
             spoken = match.group("weekday").casefold().split()
             desired = WEEKDAYS[spoken[-1]]
-            days_ahead = (desired - now.weekday()) % 7
+            # "Next Monday" refers to the following Monday–Sunday calendar week.
+            # Adding seven to the modulo result incorrectly skips a week when
+            # the requested weekday precedes the reference weekday.
             if len(spoken) == 2:
-                days_ahead += 7
+                days_ahead = 7 - now.weekday() + desired
+            else:
+                days_ahead = (desired - now.weekday()) % 7
             resolved_date = now.date() + timedelta(days=days_ahead)
         else:
             day = int(match.group("named_day") or match.group("month_first_day")

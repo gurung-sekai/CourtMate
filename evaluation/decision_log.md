@@ -24,3 +24,6 @@ Do not claim that the form has been approved, sent or piloted until those action
 | 2026-11-23 | Tag opt-in logs with session IDs and optional pseudonymous participant codes. | Usability measurement and data minimisation. | Raw dialogue remains potentially identifying; use approved consent and private storage. |
 
 | 2026-11-23 | Extend UK date idioms, allow contextual bare names, confirm spelling repairs, and align read-only alternative selection with booking dialogue. | Error prevention, clarification and progressivity. | Synthetic regression tests; no independent participant results yet. Matcher weights and training data unchanged. |
+
+| 2026-11-23 | Define next weekday as the following calendar week and test all 49 reference/target weekday pairs. | Error prevention and reproducibility; a Monday-only clock masked the defect. | Weekday matrix regression tests; synthetic verification, not user accuracy evidence. |
+| 2026-11-23 | Separate verification from validation; compare raw matcher and full routing and vary entity reference clocks. | Rigorous and reproducible evaluation. | Protocol updated; no participant data or measured accuracy yet. |

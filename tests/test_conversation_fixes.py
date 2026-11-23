@@ -407,6 +407,35 @@ class TestConversationFixes(unittest.TestCase):
         self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
         self.assertEqual(self.bot.process("yes").action, "confirm_booking")
 
+    def test_name_prompt_rejects_ordinary_reply_words(self):
+        for message in ("what", "idk", "nope", "sure", "stocks"):
+            with self.subTest(message=message):
+                self.setUp()
+                self.bot.session.awaiting_name = True
+                self.assertNotEqual(self.bot.process(message).action, "set_name")
+                self.assertIsNone(self.bot.session.name)
+
+    def test_single_available_duration_acceptance_requires_booking_confirmation(self):
+        self.bot.process("my name is Bell")
+        turn = self.bot.process("is tennis available tomorrow at 9pm?")
+        self.assertIn("1 hour", turn.response)
+        self.assertIn("Reply yes or no", turn.response)
+        self.assertIsNone(self.bot.session.frame.slots["duration"])
+        turn = self.bot.process("yes")
+        self.assertEqual(self.bot.session.frame.slots["duration"], 60)
+        self.assertIn("Reply 'yes'", turn.response)
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+        self.assertEqual(self.bot.process("yes").action, "confirm_booking")
+
+    def test_single_available_duration_can_be_declined(self):
+        self.bot.process("my name is Bell")
+        self.bot.process("is tennis available tomorrow at 9pm?")
+        turn = self.bot.process("no")
+        self.assertIn("other time", turn.response)
+        self.assertIsNone(self.bot.session.frame.slots["duration"])
+        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.booking_service.list_bookings("Bell"), ())
+
     def test_unbuilt_intents_explain_limit_and_next_step(self):
         from engine.nlg import respond
         for intent, word in (
