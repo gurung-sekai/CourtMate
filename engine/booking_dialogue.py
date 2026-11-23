@@ -13,7 +13,7 @@ from engine.booking_validator import (
 )
 from engine.uk_clock import to_uk_time
 from engine.entity_extractor import extract_entities
-from engine.booking_nlg import booking_summary, understood_details
+from engine.booking_nlg import booking_summary, understood_details, readable_time
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
 
@@ -65,6 +65,7 @@ def collect_details(
 
     previous = dict(frame.slots)
     result = extract_entities(text, now=now)
+    rejected_past = any(e.slot == "date" and e.reason for e in result.entities)
     if result.entities:
         # New booking details make any earlier suggested times out of date.
         frame.offered_alternatives = ()
@@ -124,13 +125,18 @@ def collect_details(
                 value = allowed[0]
 
         if value is None:
-            if correcting:
+            if slot == "date" and rejected_past:
+                # Preserve the old date, but require a replacement before confirming.
+                session.required_repair = "date"
+            elif correcting:
                 frame.slots[slot] = None
             continue
         before = text[max(0, entity.span[0] - 15):entity.span[0]]
         if re.search(r"\b(?:not|no|instead of)\s*$", before, re.IGNORECASE):
             continue
         frame.slots[slot] = value
+        if slot == session.required_repair:
+            session.required_repair = None
 
     # Enforce basic booking rules before presenting a draft for confirmation.
     # The booking service checks these rules and court availability again on 'yes'.
@@ -169,7 +175,7 @@ def collect_details(
             frame.slots[issue.field] = None
 
     changed = frame.slots != previous
-    missing = next((key for key in SLOT_ORDER if frame.slots[key] is None), None)
+    missing = session.required_repair or next((key for key in SLOT_ORDER if frame.slots[key] is None), None)
 
     if missing is None:
         session.phase = DialoguePhase.AWAITING_CONFIRMATION
@@ -206,15 +212,30 @@ def collect_details(
         None,
     )
     notice = validation_notice
-    if problem is not None and not validation_notice:
+    if rejected_past and missing == "date":
+        notice = "That date is in the past. Which date would you like? "
+    elif problem is not None and not validation_notice:
         if problem.status == "ambiguous" and problem.candidates:
             if missing == "start_time" and all(
                 isinstance(candidate, str) and candidate.endswith(("30", "15", "45"))
                 for candidate in problem.candidates
             ):
-                notice = "Bookings must start on the hour (for example, 18:00). "
+                notice = "Bookings must start on the hour (for example, 6pm). "
             else:
-                notice = f"That could mean {' or '.join(map(str, problem.candidates))}. "
+                options = [
+                    readable_time(c) if missing == "start_time" and isinstance(c, str)
+                    else str(c) for c in problem.candidates
+                ]
+                notice = f"That could mean {' or '.join(options)}. "
+        elif problem.status == "ambiguous" and missing == "start_time":
+            period = problem.text.casefold()
+            if period in {"morning", "afternoon", "evening", "tonight"}:
+                notice = (
+                    f"{period.capitalize()} covers several times. "
+                    "What time would you like, e.g. 6pm or 7pm? "
+                )
+            else:
+                notice = "Please give a specific start time. "
         elif problem.status == "ambiguous" and missing == "duration":
             notice = "Please choose one duration: 1 or 2 hours. "
         elif problem.status == "unsupported":
@@ -233,12 +254,12 @@ def collect_details(
         notice += "You can type 'start over' to abandon the draft. "
 
     # Repeat collected facts as implicit confirmation, and show progress.
-    if changed:
+    if changed and not rejected_past and not validation_notice:
         known = understood_details(frame.slots)
         if known:
             notice += f"Got it: {known}. "
     remaining = sum(frame.slots[key] is None for key in SLOT_ORDER)
-    if changed and remaining == 1:
+    if changed and remaining == 1 and not rejected_past:
         notice += "One more detail: "
 
     return BookingUpdate(
