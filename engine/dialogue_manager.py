@@ -450,7 +450,10 @@ class DialogueManager:
                 else "I've updated the draft. "
             )
             return DialogueTurn(
-                response=prefix + update.response + " No booking has been made.",
+                response=(prefix + update.response + (
+                "" if "No reservation has been made" in update.response
+                else " No booking has been made."
+            )),
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                 action="reprompt" if needs_clarification else "fill_slot",
             )
