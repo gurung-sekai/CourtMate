@@ -23,7 +23,8 @@
         "are you a robot",
         "who made you",
         "nice to meet you",
-        "that's great"
+        "that's great",
+        "thanks"
       ],
       "response_keys": {
         "how are you": "wellbeing",
@@ -33,7 +34,8 @@
         "are you a robot": "identity",
         "who made you": "creator",
         "nice to meet you": "pleasant",
-        "that's great": "pleasant"
+        "that's great": "pleasant",
+        "thanks": "thanks"
       }
     },
     {

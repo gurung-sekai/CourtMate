@@ -54,8 +54,8 @@ The service accepts only valid booking slots at the time of the call. It uses a 
 ## Phase 4.5B conversational design
 
 Natural-language booking summaries and implicit confirmation use standard
-Python templates from Lab 3. Further recovery, contextual help and repair
-improvements are being implemented separately. The design follows the
+Python templates from Lab 3. The current dialogue includes contextual help, safe repair after "no",
+whole-message confirmation and progressive recovery prompts. The design follows the
 Conversational Design Lab and Lecture 17.
 
 ## Dialogue routing

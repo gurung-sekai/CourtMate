@@ -9,3 +9,7 @@ Keep a dated entry when a design change, evaluation result or project scope deci
 | 2026-11-23 | Prioritise measured conversational design rather than adding unrelated features. | Coursework rubric includes all six principles and evaluation as separate criteria. | Decision based on independent reviews, not yet on a usability study. |
 
 Do not claim that the form has been approved, sent or piloted until those actions have happened.
+
+| 2026-11-23 | Used rule-based NLG to render readable times, dates, duration, and acknowledged slots. | Lab 3 sections 2, 3.4 and 3.5; Conversational Design Lab 2.1 and 2.5; Lecture 11 conversational markers. | New scenario and realisation tests; independent usability evidence still pending. |
+| 2026-11-23 | Kept explicit transaction confirmation while accepting a small list of whole-message approvals and offering repair when users decline. | Conversational Design Lab 2.1-2.2; Lecture 11 confirmation and errors; Lecture 17 recovery and progressivity. | Tests prevent 'yes but 8pm', questions and negated responses from booking. User testing still needed. |
+| 2026-11-23 | Added contextual help, helpful invalid-input examples, and recovery from ambiguous intent choices. | Conversational Design Lab 2.2 and 2.6; Lecture 17's discussion of Kirschthaler et al. (2020) and Porcheron et al. (2018). | Regression scenarios are developer-authored; do not report research-paper results as our measured results. |

@@ -219,9 +219,17 @@ class DialogueManager:
             reply = respond(
                 result.intent, message, self.session.name,
                 response_key=result.response_key,
+                hour=self.clock().hour if result.intent == "GREETING" else None,
             )
+            # A confident new intent escapes an ambiguous top-level choice.
+            # During a booking, a digression still preserves the draft.
+            if question.kind == "choice" and self.session.frame is None:
+                self.session.pending_question = None
+                reminder = ""
+            else:
+                reminder = "\n" + self._question_prompt(question)
             return DialogueTurn(
-                response=reply + "\n" + self._question_prompt(question),
+                response=reply + reminder,
                 interpretation=Interpretation.from_intent_result(message, result),
                 action="intent_response",
             )
@@ -257,6 +265,15 @@ class DialogueManager:
             )
             if detour is not None:
                 return detour
+            return DialogueTurn(
+                response=(
+                    "I couldn't find a reliable answer to that question. "
+                    "Your booking details are unchanged. "
+                    + self._question_prompt(question)
+                ),
+                interpretation=Interpretation(text=message, kind="unknown"),
+                action="reprompt",
+            )
         update = collect_details(self.session, message, now=self.clock())
         return DialogueTurn(
             response=update.response,
