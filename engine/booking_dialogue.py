@@ -293,7 +293,7 @@ def collect_details(
     elif changed and vague_period and not validation_notice:
         known = understood_details(frame.slots)
         if known:
-            notice = known.capitalize() + ". " + notice
+            notice = known[0].upper() + known[1:] + ". " + notice
     remaining = sum(frame.slots[key] is None for key in SLOT_ORDER)
     if changed and remaining == 1 and not rejected_past and problem is None and not validation_notice:
         notice += "One more detail: "
