@@ -708,36 +708,32 @@ class DialogueManager:
         command = message.casefold().strip(" .!?")
 
         # Universal commands always outrank pending-question answers.
-        if command in EXIT_PHRASES:
-            self.session.awaiting_name = False
-            name = self.session.name
-            self._clear_task()
-            return DialogueTurn(
-                response=f"Goodbye, {name or 'friend'}!",
-                interpretation=Interpretation(text=message, kind="exit"),
-                action="exit",
-                should_exit=True,
-            )
-
-        if command in DISCARD_PHRASES:
+        if command in EXIT_PHRASES | DISCARD_PHRASES | RESET_PHRASES:
             self.session.awaiting_name = False
             had_booking = self.session.frame is not None
+            exiting = command in EXIT_PHRASES
+            discarding = command in DISCARD_PHRASES
+            task_action = "abandon_booking" if had_booking else "reset_context"
+            responses = {
+                "exit": (f"Goodbye, {self.session.name or 'friend'}!", "exit"),
+                "discard": (
+                    "Draft discarded. No booking has been made."
+                    if had_booking else "There is no draft to discard.",
+                    task_action,
+                ),
+                "reset": ("Okay, I've cleared the current task. How can I help?", task_action),
+            }
+            response, action = responses["exit" if exiting else "discard" if discarding else "reset"]
             self._clear_task()
             return DialogueTurn(
-                response=("Draft discarded. No booking has been made."
-                          if had_booking else "There is no draft to discard."),
-                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
-                action="abandon_booking" if had_booking else "reset_context",
-            )
-
-        if command in RESET_PHRASES:
-            self.session.awaiting_name = False
-            had_booking = self.session.frame is not None
-            self._clear_task()
-            return DialogueTurn(
-                response="Okay, I've cleared the current task. How can I help?",
-                interpretation=Interpretation(text=message, kind="intent"),
-                action="abandon_booking" if had_booking else "reset_context",
+                response=response,
+                interpretation=Interpretation(
+                    text=message,
+                    kind="exit" if exiting else "intent",
+                    intent="BOOK" if discarding else None,
+                ),
+                action=action,
+                should_exit=exiting,
             )
 
         if command in HELP_PHRASES:
