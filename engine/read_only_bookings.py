@@ -5,6 +5,8 @@ A successful availability check can prepare a draft, but never creates a booking
 
 import re
 
+from engine.booking_requests import BOOKING_REQUEST_PATTERN
+
 from engine.booking_dialogue import BookingUpdate
 from engine.booking_nlg import booking_summary, readable_date, readable_duration, readable_time
 from engine.booking_service import BookingService
@@ -16,7 +18,7 @@ def is_availability_request(message: str) -> bool:
     return bool(
         re.search(r"\b(?:available|availability|free|vacant)\b", message, re.I)
         and re.search(r"\b(?:court|courts|tennis|badminton|squash|badmington|tenis)\b", message, re.I)
-        and not re.match(r"^(?:please\s+)?(?:book|reserve)\b", message, re.I)
+        and not BOOKING_REQUEST_PATTERN.match(message)
     )
 
 

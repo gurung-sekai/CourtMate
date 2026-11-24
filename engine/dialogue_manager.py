@@ -1,6 +1,8 @@
 """Manage CourtMate's conversational routing and pending questions."""
 
 import re
+
+from engine.booking_requests import BOOKING_REQUEST_PATTERN
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -820,7 +822,7 @@ class DialogueManager:
 
         # Explicit booking requests have priority over similarity-based intent
         # ambiguity. Do not mistake a complete court request for a new choice.
-        if re.match(r"^(?:please\s+)?(?:book|reserve)\b", message, re.IGNORECASE):
+        if BOOKING_REQUEST_PATTERN.match(message):
             entities = extract_entities(message, now=self.clock())
             if any(e.slot == "sport" for e in entities.entities) or re.search(r"\bcourt\b", message, re.IGNORECASE):
                 return self._start_booking(message)
