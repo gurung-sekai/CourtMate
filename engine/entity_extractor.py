@@ -519,11 +519,16 @@ AMOUNT_WORDS = {
     "eight": 8, "nine": 9, "ten": 10,
 }
 
+# Reuse the same alternatives without broadening the existing regex vocabulary.
+NUMBER_WORD = r"\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten"
+MINUTE_NUMBER_WORD = r"\d+|one|two|three|four|five|six|seven|eight|nine|ten"
+RANGE_NUMBER_WORD = r"\d+|one|two|three|four|five"
+
 # Examples: 'an hour', '90 minutes', 'half an hour'.
 DURATION_PATTERN = re.compile(
     r"(?<!\w)(?:"
     r"(?P<half>half\s+an?\s+hour)"
-    r"|(?P<amount>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"|(?P<amount>{NUMBER_WORD})"
     r"\s*(?P<unit>hours?|hrs?|h|minutes?|mins?)"
     r")(?!\w)",
     re.IGNORECASE,
@@ -532,31 +537,31 @@ DURATION_PATTERN = re.compile(
 # Match compound durations first, so their two quantities cannot overlap
 # with separate duration matches.
 DURATION_RANGE_PATTERN = re.compile(
-    r"(?<!\w)(?:\d+|one|two|three|four|five)\s*(?:-|–|—|to)\s*"
-    r"(?:\d+|one|two|three|four|five)\s*(?:hours?|hrs?|minutes?|mins?)\b",
+    rf"(?<!\w)(?:{RANGE_NUMBER_WORD})\s*(?:-|–|—|to)\s*"
+    rf"(?:{RANGE_NUMBER_WORD})\s*(?:hours?|hrs?|minutes?|mins?)\b",
     re.IGNORECASE,
 )
 
 # Shared-unit alternatives ("1 or 2 hours") must never become a firm duration.
 DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN = re.compile(
-    r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?<!\w)(?:{NUMBER_WORD})"
     r"\s+or\s+"
-    r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?:{NUMBER_WORD})"
     r"\s*(?:hours?|hrs?|h)\b",
     re.IGNORECASE,
 )
 
 # Example: 'an hour or two' requires clarification.
 DURATION_ALTERNATIVE_PATTERN = re.compile(
-    r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?<!\w)(?:{NUMBER_WORD})"
     r"\s*(?:hours?|hrs?)\s+or\s+"
-    r"(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?:{NUMBER_WORD})"
     r"\b(?!\s*(?:hours?|hrs?)\b)",
     re.IGNORECASE,
 )
 # Example: '1 hour 30' is incomplete without a minute unit.
 INCOMPLETE_DURATION_PATTERN = re.compile(
-    r"(?<!\w)(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?<!\w)(?:{NUMBER_WORD})"
     r"\s*(?:hours?|hrs?)\s+\d{1,2}\b"
     r"(?!\s*(?:minutes?|mins?)\b)",
     re.IGNORECASE,
@@ -568,24 +573,24 @@ DECIMAL_DURATION_PATTERN = re.compile(
 )
 # Example: 'one and a half hours' yields 90 minutes before validation.
 SPOKEN_HALF_DURATION_PATTERN = re.compile(
-    r"(?<!\w)(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?<!\w)(?P<hours>{NUMBER_WORD})"
     r"\s+and\s+a\s+half\s*(?:hours?|hrs?)\b",
     re.IGNORECASE,
 )
 
 # Example: 'one hour and a half' also yields 90 minutes.
 HALF_ADDED_DURATION_PATTERN = re.compile(
-    r"(?<!\w)(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?<!\w)(?P<hours>{NUMBER_WORD})"
     r"\s*(?:hours?|hrs?)\s+and\s+a\s+half\b", re.IGNORECASE,
 )
 
 # Example: '2 hours and 30 minutes' yields 150 minutes as one span.
 COMPOUND_DURATION_PATTERN = re.compile(
     r"(?<!\w)"
-    r"(?P<hours>\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?P<hours>{NUMBER_WORD})"
     r"\s*(?:hours?|hrs?)"
     r"\s*,?\s*(?:and\s+)?"
-    r"(?P<minutes>\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+    rf"(?P<minutes>{MINUTE_NUMBER_WORD})"
     r"\s*(?:minutes?|mins?)"
     r"(?!\w)",
     re.IGNORECASE,
