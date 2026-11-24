@@ -602,6 +602,12 @@ def parse_duration_amount(text: str) -> int:
     return AMOUNT_WORDS[text]
 
 
+def _overlaps(match: re.Match[str], entities: list[EntityMatch]) -> bool:
+    """Check whether a match intersects an already recognised entity span."""
+    return any(match.start() < entity.span[1] and entity.span[0] < match.end()
+               for entity in entities)
+
+
 def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     """Extract durations in minutes without double-counting text spans."""
     entities = []
@@ -611,8 +617,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
         DURATION_ALTERNATIVE_PATTERN, INCOMPLETE_DURATION_PATTERN,
     ):
         for match in pattern.finditer(text):
-            if any(match.start() < e.span[1] and e.span[0] < match.end()
-                   for e in entities):
+            if _overlaps(match, entities):
                 continue
             entities.append(EntityMatch(
                 slot="duration", text=match.group(), span=match.span(),
@@ -622,8 +627,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     # Parse exact minute values without rounding or converting enormous integers.
     # Policy validation, not ambiguity handling, rejects unsupported durations.
     for match in DECIMAL_DURATION_PATTERN.finditer(text):
-        if any(match.start() < e.span[1] and e.span[0] < match.end()
-               for e in entities):
+        if _overlaps(match, entities):
             continue
         whole = parse_duration_amount(match.group("whole"))
         fraction = match.group("fraction").rstrip("0")
@@ -641,29 +645,18 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
             reason=None if valid else "Bookings are 1 or 2 hours.",
         ))
 
-    for match in SPOKEN_HALF_DURATION_PATTERN.finditer(text):
-        if any(match.start() < e.span[1] and e.span[0] < match.end()
-               for e in entities):
-            continue
-        hours = parse_duration_amount(match.group("hours"))
-        entities.append(EntityMatch(
-            slot="duration", text=match.group(), span=match.span(),
-            value=hours * 60 + 30, status="resolved",
-        ))
-
-    for match in HALF_ADDED_DURATION_PATTERN.finditer(text):
-        if any(match.start() < e.span[1] and e.span[0] < match.end()
-               for e in entities):
-            continue
-        hours = parse_duration_amount(match.group("hours"))
-        entities.append(EntityMatch(
-            slot="duration", text=match.group(), span=match.span(),
-            value=hours * 60 + 30, status="resolved",
-        ))
+    for pattern in (SPOKEN_HALF_DURATION_PATTERN, HALF_ADDED_DURATION_PATTERN):
+        for match in pattern.finditer(text):
+            if _overlaps(match, entities):
+                continue
+            hours = parse_duration_amount(match.group("hours"))
+            entities.append(EntityMatch(
+                slot="duration", text=match.group(), span=match.span(),
+                value=hours * 60 + 30, status="resolved",
+            ))
 
     for match in COMPOUND_DURATION_PATTERN.finditer(text):
-        if any(match.start() < e.span[1] and e.span[0] < match.end()
-               for e in entities):
+        if _overlaps(match, entities):
             continue
         hours = parse_duration_amount(match.group("hours"))
         minutes = parse_duration_amount(match.group("minutes"))
@@ -677,10 +670,9 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
             )
         )
 
-    occupied_spans = [entity.span for entity in entities]
+    occupied_entities = entities.copy()
     for match in DURATION_PATTERN.finditer(text):
-        start, end = match.span()
-        if any(start < right and left < end for left, right in occupied_spans):
+        if _overlaps(match, occupied_entities):
             continue
 
         if match.group("half"):
