@@ -31,3 +31,9 @@ Do not claim that the form has been approved, sent or piloted until those action
 | 2026-11-23 | Preserve the terminal encoding but replace unrepresentable output characters to avoid redirected Windows stdout crashes. | System execution robustness and portability. | Subprocess regression forces cp1252; CI covers Linux and Windows. No changes to intent matching, extraction or booking logic. |
 
 | 2026-11-23 | Reject multi-court requests explicitly, avoid impossible time alternatives, report decimal duration policy errors, guard non-name replies and recognise midday. | Error prevention, honest feedback and confirmation. | Regression verification before freezing; classifier training examples and thresholds remain unchanged. |
+
+| 2026-11-24 | Centralise task cleanup, command handling, booking regex, duration overlap checks, number alternatives and repeated wording; document routing priority, BST conversion and QA threshold rationale. | Readability and maintainability; preserve the pre-evaluation system. | No tests removed; add a regression for clearing stale required_repair when abandoning a draft. All four classifier baseline files are byte-for-byte unchanged. |
+
+## Pre-evaluation freeze
+
+The frozen executable source revision is `4a68044fd2f68c5634ab0b9deaaf14af7256433c` (24 November 2026), superseding `70cfe55`. The subsequent decision-log commit records this revision without changing executable source or training data. Use this source revision for baseline performance evaluation, record the exact checkout and configuration in the results, and make subsequent functional changes only in response to development-set or usability evidence. Do not tune on held-out test data.
