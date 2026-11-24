@@ -487,6 +487,19 @@ class TestConversationFixes(unittest.TestCase):
         self.assertEqual(self.bot.session.frame.slots["start_time"], "12:00")
         self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
 
+    def test_abandon_choice_clears_required_repair(self):
+        self.bot.process("book tennis tomorrow at 6pm for an hour")
+        self.bot.process("actually yesterday")
+        self.assertEqual(self.bot.session.required_repair, "date")
+        self.bot.process("cancel my booking")
+        turn = self.bot.process("first")
+        self.assertEqual(turn.action, "abandon_booking")
+        self.assertIsNone(self.bot.session.required_repair)
+        self.assertIsNone(self.bot.session.frame)
+        self.assertIsNone(self.bot.session.pending_question)
+        self.assertIsNone(self.bot.session.suspended_question)
+        self.assertEqual(self.bot.session.phase, DialoguePhase.IDLE)
+
     def test_unbuilt_intents_explain_limit_and_next_step(self):
         from engine.nlg import respond
         for intent, word in (

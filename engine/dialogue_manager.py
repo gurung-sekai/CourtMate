@@ -100,6 +100,14 @@ class DialogueManager:
         )
         self.session = SessionState()
 
+    def _clear_task(self) -> None:
+        """Clear the active task without losing identity or confirmed bookings."""
+        self.session.pending_question = None
+        self.session.suspended_question = None
+        self.session.frame = None
+        self.session.required_repair = None
+        self.session.phase = DialoguePhase.IDLE
+
     def _choice_prompt(self, question: PendingQuestion) -> str:
         """Describe the available choices in user-friendly language."""
         assert isinstance(question.expected, tuple)
@@ -415,11 +423,7 @@ class DialogueManager:
                 self.session.confirmed_booking_ids.append(result.booking.booking_id)
                 self.session.last_confirmed_sport = result.booking.sport
                 self.session.last_confirmed_duration = result.booking.duration
-                self.session.required_repair = None
-                self.session.frame = None
-                self.session.phase = DialoguePhase.IDLE
-                self.session.pending_question = None
-                self.session.suspended_question = None
+                self._clear_task()
                 return DialogueTurn(
                     response=(
                         f"{self.session.name}, {result.message} "
@@ -563,10 +567,7 @@ class DialogueManager:
             selected = self._chosen_intent(message, question)
 
             if selected == "ABANDON_DRAFT":
-                self.session.frame = None
-                self.session.pending_question = None
-                self.session.suspended_question = None
-                self.session.phase = DialoguePhase.IDLE
+                self._clear_task()
 
                 return DialogueTurn(
                     response="Draft discarded. No court was booked.",
@@ -710,11 +711,7 @@ class DialogueManager:
         if command in EXIT_PHRASES:
             self.session.awaiting_name = False
             name = self.session.name
-            self.session.pending_question = None
-            self.session.suspended_question = None
-            self.session.frame = None
-            self.session.required_repair = None
-            self.session.phase = DialoguePhase.IDLE
+            self._clear_task()
             return DialogueTurn(
                 response=f"Goodbye, {name or 'friend'}!",
                 interpretation=Interpretation(text=message, kind="exit"),
@@ -725,11 +722,7 @@ class DialogueManager:
         if command in DISCARD_PHRASES:
             self.session.awaiting_name = False
             had_booking = self.session.frame is not None
-            self.session.pending_question = None
-            self.session.suspended_question = None
-            self.session.frame = None
-            self.session.required_repair = None
-            self.session.phase = DialoguePhase.IDLE
+            self._clear_task()
             return DialogueTurn(
                 response=("Draft discarded. No booking has been made."
                           if had_booking else "There is no draft to discard."),
@@ -740,11 +733,7 @@ class DialogueManager:
         if command in RESET_PHRASES:
             self.session.awaiting_name = False
             had_booking = self.session.frame is not None
-            self.session.pending_question = None
-            self.session.suspended_question = None
-            self.session.frame = None
-            self.session.required_repair = None
-            self.session.phase = DialoguePhase.IDLE
+            self._clear_task()
             return DialogueTurn(
                 response="Okay, I've cleared the current task. How can I help?",
                 interpretation=Interpretation(text=message, kind="intent"),
