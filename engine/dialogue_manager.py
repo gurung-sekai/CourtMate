@@ -1,6 +1,8 @@
 """Manage CourtMate's conversational routing and pending questions."""
 
 import re
+
+from engine.booking_requests import BOOKING_REQUEST_PATTERN
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -8,7 +10,7 @@ from datetime import timezone
 from engine.uk_clock import to_uk_time
 
 from engine.booking_dialogue import BookingUpdate, collect_details, pending_prompt
-from engine.booking_nlg import readable_time, readable_duration
+from engine.booking_nlg import SPORT_PROMPT, readable_time, readable_duration
 from engine.read_only_bookings import availability_update, view_bookings, is_availability_request, select_time_option
 from engine.booking_service import BookingService
 from engine.cancellation import cancellation_kind
@@ -66,6 +68,9 @@ CHOICE_ALIASES = {
 
 ORDINALS = {"first": 0, "second": 1, "third": 2}
 
+CANCELLATION_UNAVAILABLE = "Cancelling an existing booking is not available yet. "
+NO_RESERVATION_CHANGED = "No reservation has been changed."
+
 
 
 @dataclass(frozen=True)
@@ -99,6 +104,14 @@ class DialogueManager:
             else BookingService(clock=self.clock)
         )
         self.session = SessionState()
+
+    def _clear_task(self) -> None:
+        """Clear the active task without losing identity or confirmed bookings."""
+        self.session.pending_question = None
+        self.session.suspended_question = None
+        self.session.frame = None
+        self.session.required_repair = None
+        self.session.phase = DialoguePhase.IDLE
 
     def _choice_prompt(self, question: PendingQuestion) -> str:
         """Describe the available choices in user-friendly language."""
@@ -314,7 +327,7 @@ class DialogueManager:
                 return DialogueTurn(update.response, Interpretation(text=message, kind="intent", intent=frame.task), update.action)
             if command == "no":
                 self.session.pending_question = PendingQuestion("slot", "sport", "fill_slot")
-                return DialogueTurn("Which sport would you like: badminton or tennis?", Interpretation(text=message, kind="intent", intent=frame.task), "reprompt")
+                return DialogueTurn(SPORT_PROMPT, Interpretation(text=message, kind="intent", intent=frame.task), "reprompt")
         if frame and frame.task == "AVAILABILITY" and question.expected == "start_time" and frame.offered_alternatives:
             index = select_time_option(command)
             if index is not None:
@@ -415,11 +428,7 @@ class DialogueManager:
                 self.session.confirmed_booking_ids.append(result.booking.booking_id)
                 self.session.last_confirmed_sport = result.booking.sport
                 self.session.last_confirmed_duration = result.booking.duration
-                self.session.required_repair = None
-                self.session.frame = None
-                self.session.phase = DialoguePhase.IDLE
-                self.session.pending_question = None
-                self.session.suspended_question = None
+                self._clear_task()
                 return DialogueTurn(
                     response=(
                         f"{self.session.name}, {result.message} "
@@ -563,10 +572,7 @@ class DialogueManager:
             selected = self._chosen_intent(message, question)
 
             if selected == "ABANDON_DRAFT":
-                self.session.frame = None
-                self.session.pending_question = None
-                self.session.suspended_question = None
-                self.session.phase = DialoguePhase.IDLE
+                self._clear_task()
 
                 return DialogueTurn(
                     response="Draft discarded. No court was booked.",
@@ -584,8 +590,7 @@ class DialogueManager:
                 self.session.suspended_question = None
 
                 response = (
-                    "Cancelling an existing booking is not available yet. "
-                    "Your current draft is unchanged."
+                    CANCELLATION_UNAVAILABLE + "Your current draft is unchanged."
                 )
 
                 if previous is not None:
@@ -616,8 +621,7 @@ class DialogueManager:
             )
         if cancellation == "question":
             answer = (
-                "Cancelling an existing booking is not available yet. "
-                "No reservation has been changed."
+                CANCELLATION_UNAVAILABLE + NO_RESERVATION_CHANGED
             )
             return DialogueTurn(
                 response=answer + "\n" + self._question_prompt(question),
@@ -634,8 +638,7 @@ class DialogueManager:
             return DialogueTurn(
                 response=(
                     "Do you want to abandon your current draft, "
-                    "or cancel an existing booking? "
-                    "No reservation has been changed."
+                    "or cancel an existing booking? " + NO_RESERVATION_CHANGED
                 ),
                 interpretation=Interpretation(
                     text=message, kind="intent", intent="CANCEL_BOOKING",
@@ -692,7 +695,20 @@ class DialogueManager:
         return self._reprompt(message, question)
 
     def process(self, message: str) -> DialogueTurn:
-        """Interpret one message and update conversation context safely."""
+        """Interpret one message and update conversation context safely.
+
+        Routing priority:
+        1. Universal commands (exit, discard, reset, help) and court-count guard.
+        2. Pending questions, including active booking/availability tasks.
+        3. Idle-state identity handling and context-dependent replies.
+        4. Rule-based booking, availability and modification requests.
+        5. Similarity-based intent matching (clarify uncertain matches).
+        6. Dataset QA when the matcher returns unknown.
+        7. Fallback when neither component provides a reliable interpretation.
+
+        Contextual replies and safety checks precede open-ended NLP so a
+        short confirmation cannot accidentally trigger an unrelated request.
+        """
         if not isinstance(message, str):
             raise TypeError("The message must be a string.")
 
@@ -707,48 +723,32 @@ class DialogueManager:
         command = message.casefold().strip(" .!?")
 
         # Universal commands always outrank pending-question answers.
-        if command in EXIT_PHRASES:
-            self.session.awaiting_name = False
-            name = self.session.name
-            self.session.pending_question = None
-            self.session.suspended_question = None
-            self.session.frame = None
-            self.session.required_repair = None
-            self.session.phase = DialoguePhase.IDLE
-            return DialogueTurn(
-                response=f"Goodbye, {name or 'friend'}!",
-                interpretation=Interpretation(text=message, kind="exit"),
-                action="exit",
-                should_exit=True,
-            )
-
-        if command in DISCARD_PHRASES:
+        if command in EXIT_PHRASES | DISCARD_PHRASES | RESET_PHRASES:
             self.session.awaiting_name = False
             had_booking = self.session.frame is not None
-            self.session.pending_question = None
-            self.session.suspended_question = None
-            self.session.frame = None
-            self.session.required_repair = None
-            self.session.phase = DialoguePhase.IDLE
+            exiting = command in EXIT_PHRASES
+            discarding = command in DISCARD_PHRASES
+            task_action = "abandon_booking" if had_booking else "reset_context"
+            responses = {
+                "exit": (f"Goodbye, {self.session.name or 'friend'}!", "exit"),
+                "discard": (
+                    "Draft discarded. No booking has been made."
+                    if had_booking else "There is no draft to discard.",
+                    task_action,
+                ),
+                "reset": ("Okay, I've cleared the current task. How can I help?", task_action),
+            }
+            response, action = responses["exit" if exiting else "discard" if discarding else "reset"]
+            self._clear_task()
             return DialogueTurn(
-                response=("Draft discarded. No booking has been made."
-                          if had_booking else "There is no draft to discard."),
-                interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
-                action="abandon_booking" if had_booking else "reset_context",
-            )
-
-        if command in RESET_PHRASES:
-            self.session.awaiting_name = False
-            had_booking = self.session.frame is not None
-            self.session.pending_question = None
-            self.session.suspended_question = None
-            self.session.frame = None
-            self.session.required_repair = None
-            self.session.phase = DialoguePhase.IDLE
-            return DialogueTurn(
-                response="Okay, I've cleared the current task. How can I help?",
-                interpretation=Interpretation(text=message, kind="intent"),
-                action="abandon_booking" if had_booking else "reset_context",
+                response=response,
+                interpretation=Interpretation(
+                    text=message,
+                    kind="exit" if exiting else "intent",
+                    intent="BOOK" if discarding else None,
+                ),
+                action=action,
+                should_exit=exiting,
             )
 
         if command in HELP_PHRASES:
@@ -835,7 +835,7 @@ class DialogueManager:
 
         # Explicit booking requests have priority over similarity-based intent
         # ambiguity. Do not mistake a complete court request for a new choice.
-        if re.match(r"^(?:please\s+)?(?:book|reserve)\b", message, re.IGNORECASE):
+        if BOOKING_REQUEST_PATTERN.match(message):
             entities = extract_entities(message, now=self.clock())
             if any(e.slot == "sport" for e in entities.entities) or re.search(r"\bcourt\b", message, re.IGNORECASE):
                 return self._start_booking(message)

@@ -1,6 +1,9 @@
-"""Readable booking responses using rule-based templates from COMP3074 Lab 3."""
+"""Realise stored dates, times and durations in readable Lab 3 booking templates."""
 
 from datetime import date
+
+
+SPORT_PROMPT = "Which sport would you like: badminton or tennis?"
 
 
 def readable_date(value: str) -> str:

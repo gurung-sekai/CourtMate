@@ -36,6 +36,13 @@ class ValidationIssue:
     message: str
 
 
+INVALID_START_TIME = ValidationIssue(
+    field="start_time",
+    code="invalid_start_time",
+    message="Please enter a valid time in HH:MM format.",
+)
+
+
 def validate_booking(
     frame: BookingFrame,
     *,
@@ -168,24 +175,12 @@ def validate_start_time(
         not isinstance(value, str)
         or re.fullmatch(r"\d{2}:\d{2}", value) is None
     ):
-        return (
-            ValidationIssue(
-                field="start_time",
-                code="invalid_start_time",
-                message="Please enter a valid time in HH:MM format."
-            ),
-        )
+        return (INVALID_START_TIME,)
 
     try:
         start_time = time.fromisoformat(value)
     except ValueError:
-        return (
-            ValidationIssue(
-                field="start_time",
-                code="invalid_start_time",
-                message="Please enter a valid time in HH:MM format."
-            ),
-        )
+        return (INVALID_START_TIME,)
 
     # 3. Check the centre's opening hours.
     if not (
@@ -221,7 +216,7 @@ def validate_start_time(
                 ),
             )
 
-    # Phase 0: reservations begin on the hour, not at half-hour times.
+    # Policy: reservations begin on the hour, not at half-hour times.
     if start_time.minute != 0:
         return (
             ValidationIssue(

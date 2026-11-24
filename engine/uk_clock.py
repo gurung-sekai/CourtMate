@@ -1,8 +1,15 @@
-"""UK time via standard-library UTC and statutory BST boundaries."""
+"""UK local time using UTC and modern statutory BST boundaries.
+
+BST runs from 01:00 UTC on the last Sunday of March until 01:00 UTC
+on the last Sunday of October. The calculation needs only the standard
+library, avoiding a separate tzdata dependency on Windows installations
+where zoneinfo cannot find an IANA timezone database.
+"""
 from datetime import date, datetime, timedelta, timezone
 
 
 def _last_sunday(year: int, month: int) -> date:
+    """Find the last Sunday of the given calendar month."""
     next_month = date(year + (month == 12), month % 12 + 1, 1)
     last_day = next_month - timedelta(days=1)
     return last_day - timedelta(days=(last_day.weekday() + 1) % 7)

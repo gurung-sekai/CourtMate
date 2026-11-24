@@ -23,7 +23,7 @@ def main(log_path: str | Path | None = None, *, participant_id: str | None = Non
     qa_retriever = QARetriever(dataset_file)
     matcher = build_matcher(project_folder, qa_retriever)
 
-    # The dialogue manager now owns the conversation state.
+    # The dialogue manager owns the conversation state.
     manager = DialogueManager(matcher, qa_retriever)
     manager.session.awaiting_name = True
     # Logging is enabled only when a path is provided.

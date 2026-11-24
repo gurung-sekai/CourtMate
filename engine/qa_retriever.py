@@ -41,6 +41,8 @@ class QARetriever:
         if not self.records:
             raise ValueError("No valid questions were found.")
 
+        # 0.55 is a hand-set development heuristic, not a measured optimum.
+        # Calibrate using development data before the held-out evaluation.
         self.threshold = threshold
 
         # Build a TF-IDF index from the dataset questions.

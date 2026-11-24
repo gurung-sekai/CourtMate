@@ -1,5 +1,5 @@
 
-"""Generate CourtMate's conversational responses."""
+"""Generate conversational responses using Lab 3 template selection and gap filling."""
 
 
 SMALL_TALK_RESPONSES = {
