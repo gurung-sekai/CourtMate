@@ -1,4 +1,4 @@
-"""Readable booking responses using rule-based templates from COMP3074 Lab 3."""
+"""Realise stored dates, times and durations in readable Lab 3 booking templates."""
 
 from datetime import date
 

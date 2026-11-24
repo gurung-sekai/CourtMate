@@ -216,7 +216,7 @@ def validate_start_time(
                 ),
             )
 
-    # Phase 0: reservations begin on the hour, not at half-hour times.
+    # Policy: reservations begin on the hour, not at half-hour times.
     if start_time.minute != 0:
         return (
             ValidationIssue(

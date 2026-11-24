@@ -695,7 +695,20 @@ class DialogueManager:
         return self._reprompt(message, question)
 
     def process(self, message: str) -> DialogueTurn:
-        """Interpret one message and update conversation context safely."""
+        """Interpret one message and update conversation context safely.
+
+        Routing priority:
+        1. Universal commands (exit, discard, reset, help) and court-count guard.
+        2. Pending questions, including active booking/availability tasks.
+        3. Idle-state identity handling and context-dependent replies.
+        4. Rule-based booking, availability and modification requests.
+        5. Similarity-based intent matching (clarify uncertain matches).
+        6. Dataset QA when the matcher returns unknown.
+        7. Fallback when neither component provides a reliable interpretation.
+
+        Contextual replies and safety checks precede open-ended NLP so a
+        short confirmation cannot accidentally trigger an unrelated request.
+        """
         if not isinstance(message, str):
             raise TypeError("The message must be a string.")
 

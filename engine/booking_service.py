@@ -19,7 +19,7 @@ from engine.session import BookingFrame
 from engine.booking_nlg import booking_summary
 
 
-# Phase 0's fictional sports centre: two courts for each sport.
+# Fictional centre policy: two courts per sport.
 COURTS_BY_SPORT = {
     "badminton": ("B1", "B2"),
     "tennis": ("T1", "T2"),
