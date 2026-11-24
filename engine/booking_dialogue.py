@@ -13,13 +13,13 @@ from engine.booking_validator import (
 )
 from engine.uk_clock import to_uk_time
 from engine.entity_extractor import ExtractionResult, extract_entities, time_period
-from engine.booking_nlg import booking_summary, understood_details, readable_time, readable_date
+from engine.booking_nlg import SPORT_PROMPT, booking_summary, understood_details, readable_time, readable_date
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
 
 SLOT_ORDER = ("sport", "date", "start_time", "duration")
 SLOT_PROMPTS = {
-    "sport": "Which sport would you like: badminton or tennis?",
+    "sport": SPORT_PROMPT,
     "date": "What date would you like? Say 'tomorrow' or a UK date like '21/11'.",
     "start_time": "What time would you like? Please include am/pm or use 24-hour time.",
     "duration": "How long would you like the court for: 1 or 2 hours?",

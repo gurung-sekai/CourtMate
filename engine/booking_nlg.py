@@ -3,6 +3,9 @@
 from datetime import date
 
 
+SPORT_PROMPT = "Which sport would you like: badminton or tennis?"
+
+
 def readable_date(value: str) -> str:
     """Show a stored ISO date as a weekday and calendar date."""
     day = date.fromisoformat(value)

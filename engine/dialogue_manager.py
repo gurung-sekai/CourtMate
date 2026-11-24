@@ -10,7 +10,7 @@ from datetime import timezone
 from engine.uk_clock import to_uk_time
 
 from engine.booking_dialogue import BookingUpdate, collect_details, pending_prompt
-from engine.booking_nlg import readable_time, readable_duration
+from engine.booking_nlg import SPORT_PROMPT, readable_time, readable_duration
 from engine.read_only_bookings import availability_update, view_bookings, is_availability_request, select_time_option
 from engine.booking_service import BookingService
 from engine.cancellation import cancellation_kind
@@ -67,6 +67,9 @@ CHOICE_ALIASES = {
 }
 
 ORDINALS = {"first": 0, "second": 1, "third": 2}
+
+CANCELLATION_UNAVAILABLE = "Cancelling an existing booking is not available yet. "
+NO_RESERVATION_CHANGED = "No reservation has been changed."
 
 
 
@@ -324,7 +327,7 @@ class DialogueManager:
                 return DialogueTurn(update.response, Interpretation(text=message, kind="intent", intent=frame.task), update.action)
             if command == "no":
                 self.session.pending_question = PendingQuestion("slot", "sport", "fill_slot")
-                return DialogueTurn("Which sport would you like: badminton or tennis?", Interpretation(text=message, kind="intent", intent=frame.task), "reprompt")
+                return DialogueTurn(SPORT_PROMPT, Interpretation(text=message, kind="intent", intent=frame.task), "reprompt")
         if frame and frame.task == "AVAILABILITY" and question.expected == "start_time" and frame.offered_alternatives:
             index = select_time_option(command)
             if index is not None:
@@ -587,8 +590,7 @@ class DialogueManager:
                 self.session.suspended_question = None
 
                 response = (
-                    "Cancelling an existing booking is not available yet. "
-                    "Your current draft is unchanged."
+                    CANCELLATION_UNAVAILABLE + "Your current draft is unchanged."
                 )
 
                 if previous is not None:
@@ -619,8 +621,7 @@ class DialogueManager:
             )
         if cancellation == "question":
             answer = (
-                "Cancelling an existing booking is not available yet. "
-                "No reservation has been changed."
+                CANCELLATION_UNAVAILABLE + NO_RESERVATION_CHANGED
             )
             return DialogueTurn(
                 response=answer + "\n" + self._question_prompt(question),
@@ -637,8 +638,7 @@ class DialogueManager:
             return DialogueTurn(
                 response=(
                     "Do you want to abandon your current draft, "
-                    "or cancel an existing booking? "
-                    "No reservation has been changed."
+                    "or cancel an existing booking? " + NO_RESERVATION_CHANGED
                 ),
                 interpretation=Interpretation(
                     text=message, kind="intent", intent="CANCEL_BOOKING",
