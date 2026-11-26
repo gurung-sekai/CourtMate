@@ -37,3 +37,10 @@ Do not claim that the form has been approved, sent or piloted until those action
 ## Pre-evaluation freeze
 
 The frozen executable source revision is `4a68044fd2f68c5634ab0b9deaaf14af7256433c` (24 November 2026), superseding `70cfe55`. The subsequent decision-log commit records this revision without changing executable source or training data. Use this source revision for baseline performance evaluation, record the exact checkout and configuration in the results, and make subsequent functional changes only in response to development-set or usability evidence. Do not tune on held-out test data.
+
+## 26 November 2026 — usability preparation
+
+- Added an isolated evaluation harness and three fixture tests in `3b3ea59`. A comparison against the pre-evaluation freeze shows only evaluation documentation, the launcher and fixture tests changed; chatbot runtime source and training examples are unchanged. The automated regression and stress workflow passed on Windows and Linux (run 45815004084).
+- The researcher verified Task 2 on macOS: all tennis courts occupied at 19:00, three alternative times offered, and 20:00 reservation confirmed after explicit approval. This was a technical check, not participant usability evidence.
+- Use the revised 25-prompt elicitation form before usability interaction; keep all participant performance responses sealed until the revised system is frozen. Rotate all six task orders, recording actual order and the incomplete balance with five participants.
+- Developer review identified potential limitations with number words, approximate time phrases, explicit afternoon/evening hours and question-form corrections. Record pilot evidence before changing behaviour; add regression tests and compare versions if a change is justified. No participant findings are asserted.

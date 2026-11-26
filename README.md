@@ -40,6 +40,16 @@ python -m unittest discover -s tests -v
 
 The tests cover entity recognition, booking validation, dialogue recovery, confirmation and in-memory conflicts. GitHub Actions also runs the suite and stress check on Linux and Windows, including a regression test for redirected output with a legacy Windows encoding.
 
+## Usability evaluation (researcher only)
+
+See [evaluation/usability_protocol.md](evaluation/usability_protocol.md). Check the Task 2 conflict fixture with:
+
+```bash
+python evaluation/launch_usability.py --task 2 --check-only
+```
+
+Run each task with `python evaluation/launch_usability.py --task 1` (replace 1 with 2 or 3). Each run starts fresh. Task 2 occupies every tennis court at the target time without changing the normal chatbot logic. Optional logging requires approved consent and a non-identifying participant code; raw logs must remain in the ignored private directory. Collect the separate performance questionnaire before usability interactions and keep held-out responses sealed until refinement ends.
+
 ## Known limitations
 
 - **Single process, in-memory bookings:** reservations disappear when the process closes. There is no persistent database or multi-user concurrency protection.

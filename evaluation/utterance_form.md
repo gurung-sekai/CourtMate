@@ -8,7 +8,7 @@ How would you talk to a sports-court booking chatbot?
 
 ## Participant introduction (replace with your approved notice before publishing)
 
-I am developing CourtMate, a fictional university sports-court booking chatbot, for a University of Nottingham COMP3074 coursework project. This short questionnaire asks how you would naturally phrase different requests to a chatbot. You will not be using a live booking system and no courts will be reserved.
+I am developing CourtMate, a chatbot for a fictional sports centre, for a University of Nottingham COMP3074 coursework project. This questionnaire takes about 10 minutes and asks how you would naturally phrase different requests to a chatbot. You will not be using a live booking system and no courts will be reserved.
 
 Participation is voluntary. You may leave individual text boxes blank or stop before submitting. Please do not include your real name, contact information, student ID, booking details, health information or any other personal information in your responses. Use made-up names where needed. The responses may be analysed as part of the coursework and summarised in the report; any quotations would need to follow the agreed consent terms.
 
@@ -30,9 +30,11 @@ If I do not agree is chosen, end the form without showing or recording the scena
 
 Field name: participant_id
 
-Choose a short code of your own (letters and numbers only, 6-10 characters). Do not use a name, student number, birthday, email, or any code you use elsewhere. Use the same code only within this questionnaire.
+Choose a short code of your own (letters and numbers only, 6-10 characters). Do not use a name, student number, birthday, email, or any code you use elsewhere. Use this code for this study, including the usability session if you volunteer for both.
 
 ## Instructions
+
+Complete this questionnaire before using CourtMate or seeing the usability tasks.
 
 For each situation, imagine you have opened CourtMate and want to type a message.
 
@@ -82,11 +84,15 @@ P22 — Original question: Where Elephants Live? Write another way to ask this.
 
 P23 — Original question: when was Saddle Creek founded? Write another way to ask this.
 
-## Two requests beyond CourtMate's intended scope
+## Four requests beyond CourtMate's intended scope
 
 P16 — You want an assistant to arrange a delivery of groceries to your home. What would you type? (Do not enter a real address.)
 
 P17 — You want an assistant to start playing a particular song for you. What would you type?
+
+P24 — You want to book a train ticket. What would you type?
+
+P25 — You want an assistant to turn on the lights in your room. What would you type?
 
 ## Three additional booking requests
 
@@ -104,7 +110,7 @@ Thank you for participating. Your responses will help assess whether CourtMate u
 
 ## Form setup checklist
 
-- Keep the P01-P23 prefixes in question titles: the conversion script uses these.
+- Keep the P01-P25 prefixes in question titles: the conversion script uses these.
 - Use paragraph/free-text answers rather than predefined command choices.
 - Ensure the participant_id field name matches exactly.
 - Disable email collection, sign-in requirement and response receipts unless required by approved university arrangements.

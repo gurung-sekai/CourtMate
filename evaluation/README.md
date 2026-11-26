@@ -1,6 +1,6 @@
 # CourtMate independent evaluation preparation
 
-Status: DRAFT. The form has not been approved or distributed, and no participant data has been collected by this package.
+Status: evaluation resources prepared; participant data collection has not been established by this package. Use only approved participant information and consent arrangements.
 
 This folder supports the two assessments of evaluation described in COMP3074 Lab 4:
 - Performance testing of routing, intent matching, entity extraction and QA retrieval.
@@ -17,6 +17,8 @@ The official Coursework-2026 brief assesses both performance and usability, and 
 - collection_protocol.md: pilot, privacy, annotation and evaluation procedures.
 - prepare_responses.py: turn a form export into a four-column long-format CSV.
 - split_participants.py: reproducible participant-level development/test split.
+- launch_usability.py: researcher-only launcher with a fresh booking inventory and a guaranteed Task 2 conflict.
+- usability_protocol.md: task instructions, order rotation, observation and scoring guidance.
 - decision_log.md: implementation and evaluation decisions for the report.
 
 ## Before recruiting anyone
@@ -29,21 +31,18 @@ The official Coursework-2026 brief assesses both performance and usability, and 
 
 ## Recommended collection flow
 
-Collect 10-15 volunteers if feasible. The form has thirteen intent scenarios (including four booking requests), eight QA paraphrase prompts, and two out-of-scope requests (23 text prompts per person). Participation and individual answers are voluntary: actual totals may be smaller.
+Aim for five volunteers initially. The form has thirteen intent scenarios (including four booking requests), eight QA paraphrase prompts, and four out-of-scope requests (25 text prompts per person). Collect before participants use CourtMate or see the usability tasks; the controlled development set is separate. Participation and individual answers are voluntary: actual totals may be smaller.
 
-1. Use the question IDs P01-P23 as the start of the form question titles.
+1. Use the question IDs P01-P25 as the start of the form question titles.
 2. Include a separate participant_id question. Ask for a self-chosen non-identifying code, used solely to keep one person's responses together. Do not ask for a real name.
 3. Export consenting form responses as a CSV; keep the original export private.
 4. Convert to long format. Example:
 
     python evaluation/prepare_responses.py --input evaluation/private/form_export.csv --output evaluation/private/utterances_unlabelled.csv
 
-5. Freeze participant membership before model development:
-
-    python evaluation/split_participants.py --input evaluation/private/utterances_unlabelled.csv --output-dir evaluation/private/splits --seed 3074
-
-6. Annotate development utterances using routing_labels.md. Label the held-out test set separately after freezing the model, without using those examples for tuning.
-7. Record the freeze commit and evaluate full routing on 12 categories. On the same ten-intent subset compare raw matcher and full dialogue routing; record ambiguous/unknown outcomes. Evaluate relative dates across seven weekday reference clocks. Follow collection_protocol.md for the dev baseline, error analysis, principled change, dev re-measurement and one held-out test.
+5. Reserve all participant responses as held-out data. Keep the original export sealed while refining the system on the separate controlled development set. The participant-split utility remains available for studies that explicitly allocate participant development data; do not use it for this plan.
+6. Freeze the implementation, training data, thresholds and scoring rules. Then annotate actual utterances using routing_labels.md, independently of model predictions, and run held-out evaluation once.
+7. Evaluate full routing on 12 categories and compare classifiers on the ten-intent subset. Record ambiguous/unknown outcomes, QA results and entity extraction across seven reference dates. See collection_protocol.md.
 8. Document the participant counts, number of excluded/ambiguous utterances, consent basis, split seed, limitations and results.
 
 No synthetic examples in this repository should be reported as participant findings. Passing unit tests verifies the scripts, not chatbot accuracy.
