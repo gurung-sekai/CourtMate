@@ -1,0 +1,77 @@
+case_id	gold_intent	utterance
+V001	GREETING	Greetings, CourtMate!
+V002	GREETING	Heya!
+V003	GREETING	Morning, assistant!
+V004	GREETING	Hiya, anyone there?
+V005	GREETING	A very good evening to you.
+V006	GREETING	Hello again!
+V007	SMALL_TALK	Much appreciated!
+V008	SMALL_TALK	Are you having a decent day?
+V009	SMALL_TALK	Cheers for sorting that out.
+V010	SMALL_TALK	Were you built by a person?
+V011	SMALL_TALK	Are you human or software?
+V012	SMALL_TALK	Lovely to meet you.
+V013	GOODBYE	Catch you another time.
+V014	GOODBYE	That is all for today, goodbye.
+V015	GOODBYE	See ya!
+V016	GOODBYE	I have finished chatting now.
+V017	GOODBYE	End this conversation, please.
+V018	GOODBYE	Speak to you soon.
+V019	HELP	Which kinds of requests can I make here?
+V020	HELP	Could you explain how to get started?
+V021	HELP	What are your supported commands?
+V022	HELP	Give me a guide to using this assistant.
+V023	HELP	What am I able to do with this service?
+V024	HELP	Tell me which functions are supported.
+V025	GET_NAME	Which name have you saved for me?
+V026	GET_NAME	What do you remember me being called?
+V027	GET_NAME	Could you recall the name I gave you?
+V028	GET_NAME	What should you be calling me?
+V029	GET_NAME	Did you retain the name I introduced myself with?
+V030	GET_NAME	Tell me the name you know me by.
+V031	BOOK	Please reserve badminton tomorrow at 6pm for an hour.
+V032	BOOK	Could you reserve tennis next Wednesday at 9am for two hours?
+V033	BOOK	I want a badminton reservation on 4 December 2026 at 5pm for two hours.
+V034	BOOK	Reserve tennis tomorrow at eight for one hour.
+V035	BOOK	Please reserve a tennis court for me.
+V036	BOOK	Arrange a badminton court tomorrow at 10am for 2.5 hours.
+V037	AVAILABILITY	Is badminton free tomorrow at 11am?
+V038	AVAILABILITY	Are there any vacant tennis courts this evening?
+V039	AVAILABILITY	Which badminton slots are still unoccupied?
+V040	AVAILABILITY	Could you tell me if tennis is free at 4pm?
+V041	AVAILABILITY	Is anything available for tennis on Saturday morning?
+V042	AVAILABILITY	I just want to check whether a badminton court is open at noon.
+V043	VIEW_BOOKINGS	Could I see all the court sessions I have reserved?
+V044	VIEW_BOOKINGS	Which reservations are under my name?
+V045	VIEW_BOOKINGS	What court sessions am I due to attend?
+V046	VIEW_BOOKINGS	Display my confirmed reservations.
+V047	VIEW_BOOKINGS	Tell me when my existing court session starts.
+V048	VIEW_BOOKINGS	Have I already reserved any tennis sessions?
+V049	MODIFY_BOOKING	Push my existing court reservation back by an hour.
+V050	MODIFY_BOOKING	I need to rearrange the badminton session I already reserved.
+V051	MODIFY_BOOKING	Shift my confirmed tennis session to tomorrow.
+V052	MODIFY_BOOKING	Could you alter the start time of my current reservation?
+V053	MODIFY_BOOKING	Make the existing court booking for 7pm instead.
+V054	MODIFY_BOOKING	Change the sport on my confirmed reservation to tennis.
+V055	CANCEL_BOOKING	Please call off my existing tennis reservation.
+V056	CANCEL_BOOKING	I cannot attend the badminton session I booked; cancel it.
+V057	CANCEL_BOOKING	Remove the court session I have already reserved.
+V058	CANCEL_BOOKING	Could you undo my confirmed court reservation?
+V059	CANCEL_BOOKING	I no longer need my booked court; delete that reservation.
+V060	CANCEL_BOOKING	Cancel the court session under my name.
+V061	QA	What sort of fish is a tilapia?
+V062	QA	What type of literature did John Steinbeck write?
+V063	QA	What is the per-capita cost of healthcare in the United States?
+V064	QA	What proportion of the universe consists of plasma?
+V065	QA	Which NBA player has scored the most points?
+V066	QA	Who is the writer of the song White Christmas?
+V067	QA	In which places do elephants live?
+V068	QA	In what year was Saddle Creek established?
+V069	OUT_OF_SCOPE	Book a train ticket to London for me.
+V070	OUT_OF_SCOPE	Cancel my hotel reservation.
+V071	OUT_OF_SCOPE	Please reserve a table at a restaurant.
+V072	OUT_OF_SCOPE	Order a bag of groceries for delivery.
+V073	OUT_OF_SCOPE	Play a song through my speakers.
+V074	OUT_OF_SCOPE	Send an email to my tutor.
+V075	OUT_OF_SCOPE	Set a reminder on my phone for tomorrow.
+V076	OUT_OF_SCOPE	Transfer money to my bank account.

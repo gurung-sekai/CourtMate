@@ -1,0 +1,47 @@
+name: Development scenario comparison
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Check out frozen baseline
+        run: git worktree add --detach "$RUNNER_TEMP/courtmate-baseline" 873c9fd0ef363a8802bbecb6949578e3b566a058
+      - name: Baseline scenarios
+        run: python evaluation/run_scenarios.py --root "$RUNNER_TEMP/courtmate-baseline" --out evaluation/results/scenarios-before.json
+      - name: Revised scenarios
+        run: python evaluation/run_scenarios.py --out evaluation/results/scenarios-after.json
+      - name: Baseline intent development set
+        run: python evaluation/retest_routing.py --root "$RUNNER_TEMP/courtmate-baseline" --out evaluation/results/routing-before.json
+      - name: Revised intent development set
+        run: python evaluation/retest_routing.py --out evaluation/results/routing-after.json
+      - name: Compare individual routing predictions
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          base = Path("evaluation/results")
+          before = json.loads((base/"routing-before.json").read_text())["rows"]
+          after = json.loads((base/"routing-after.json").read_text())["rows"]
+          assert len(before) == len(after) == 76
+          for b,a in zip(before,after):
+              assert b["case_id"] == a["case_id"]
+              if b["deployed"] != a["deployed"] or b["isolated"] != a["isolated"]:
+                  print(b["case_id"], b["gold_intent"], b["deployed"], "->", a["deployed"])
+          print("New routing errors:", [b["case_id"] for b,a in zip(before,after) if b["deployed"] == b["gold_intent"] and a["deployed"] != a["gold_intent"]])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripted-development-comparison
+          path: evaluation/results/*.json
