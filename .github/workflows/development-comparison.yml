@@ -41,6 +41,10 @@ jobs:
                   print(b["case_id"], b["gold_intent"], b["deployed"], "->", a["deployed"])
           print("New routing errors:", [b["case_id"] for b,a in zip(before,after) if b["deployed"] == b["gold_intent"] and a["deployed"] != a["gold_intent"]])
           PY
+      - name: Baseline entity and QA diagnostics
+        run: python evaluation/evaluate_entities_qa.py --root "$RUNNER_TEMP/courtmate-baseline" --out evaluation/results/entities-qa-before.json
+      - name: Revised entity and QA diagnostics
+        run: python evaluation/evaluate_entities_qa.py --out evaluation/results/entities-qa-after.json
       - uses: actions/upload-artifact@v4
         with:
           name: scripted-development-comparison
