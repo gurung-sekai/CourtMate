@@ -279,6 +279,14 @@ class DialogueManager:
     def _availability_update(self, update: BookingUpdate) -> BookingUpdate:
         return availability_update(self.session, self.booking_service, update)
 
+    def _explicit_booking_request(self, message: str) -> bool:
+        """Recognise an affirmative court request independently of the matcher."""
+        if not BOOKING_REQUEST_PATTERN.match(message):
+            return False
+        entities = extract_entities(message, now=self.clock())
+        return (any(e.slot == "sport" for e in entities.entities)
+                or re.search(r"\bcourt\b", message, re.IGNORECASE) is not None)
+
     def _start_booking(self, message: str, *, resolved_choice: bool = False,
                        task: str = "BOOK") -> DialogueTurn:
         """Open a draft and begin collecting missing booking details."""
@@ -658,6 +666,14 @@ class DialogueManager:
         if question.kind == "confirm":
             return self._handle_booking_draft(message, question)
 
+        # A fresh explicit booking request resolves a top-level intent choice.
+        # Pass the original message to collection, preserving every supplied slot.
+        # Never bypass an active draft, cancellation choice or confirmation.
+        if (question.kind == "choice" and question.on_resolve == "route_intent"
+                and self.session.frame is None and self._explicit_booking_request(message)):
+            self.session.awaiting_name = False
+            return self._start_booking(message, resolved_choice=True)
+
         selected = self._chosen_intent(message, question)
         if selected is not None:
             self.session.pending_question = None
@@ -835,10 +851,8 @@ class DialogueManager:
 
         # Explicit booking requests have priority over similarity-based intent
         # ambiguity. Do not mistake a complete court request for a new choice.
-        if BOOKING_REQUEST_PATTERN.match(message):
-            entities = extract_entities(message, now=self.clock())
-            if any(e.slot == "sport" for e in entities.entities) or re.search(r"\bcourt\b", message, re.IGNORECASE):
-                return self._start_booking(message)
+        if self._explicit_booking_request(message):
+            return self._start_booking(message)
 
         # Explicit requests to move an existing reservation are not cancellation.
         if re.search(r"\b(?:move|reschedule|modify|change)\b.*\b(?:booking|reservation)\b", message, re.I):

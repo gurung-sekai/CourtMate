@@ -58,3 +58,7 @@ Run each task with `python evaluation/launch_usability.py --task 1` (replace 1 w
 - Sports, times, durations and the advance booking window follow the prototype's fictional booking policy; this is **not a live university booking service**.
 
 - One court per booking transaction. The regex extractor and small intent-training corpus have limited language coverage; unfamiliar phrasings may require clarification. Independent evaluation will determine which language improvements to prioritise.
+
+## Scripted development scenario retest
+
+Run `python evaluation/run_scenarios.py` from the root for the 36 automated task attempts. Use `--out evaluation/results/scenarios.json` to save synthetic traces (choose a fresh path). Use `--root /path/to/baseline` to evaluate another checkout with the same runner. The script uses 12 fixed wording variants per task and a fixed clock, with scripted repairs based on internal slots. It measures correct reservations, full scenario success, dialogue turns and repairs; processing latency is not human completion time. These are not participant sessions. The QA/conflict flags are response-text heuristics, so inspect traces before interpreting full scenario success.

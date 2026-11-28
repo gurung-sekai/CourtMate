@@ -2,5 +2,12 @@
 
 import re
 
-# A command beginning with "book" or "reserve" (optionally "please").
-BOOKING_REQUEST_PATTERN = re.compile(r"^(?:please\s+)?(?:book|reserve)\b", re.IGNORECASE)
+# Anchored affirmative request prefixes, not arbitrary mentions of booking.
+BOOKING_REQUEST_PATTERN = re.compile(
+    r"^(?:please\s+)?"
+    r"(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?"
+    r"|(?:can|could|may)\s+i\s+"
+    r"|i(?:['’]d|\s+would)\s+like\s+to\s+"
+    r"|i\s+(?:want|need)\s+to\s+)?"
+    r"(?:book|reserve)\b", re.IGNORECASE,
+)
