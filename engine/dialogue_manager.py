@@ -601,6 +601,7 @@ class DialogueManager:
         question = self.session.pending_question
         assert question is not None
 
+        # 1. Resolve an outstanding decision about abandoning or switching tasks.
         if question.on_resolve == "resolve_task_switch":
             selected = self._chosen_intent(message, question)
 
@@ -641,6 +642,7 @@ class DialogueManager:
 
             return self._reprompt(message, question)
 
+        # 2. Handle cancellation and availability requests without losing the draft.
         # Only direct cancellation requests may interrupt the active draft.
         cancellation = (
             cancellation_kind(message)
@@ -686,11 +688,13 @@ class DialogueManager:
                 action="intent_response",
             )
 
+        # 3. Route replies to the active slot or confirmation handler.
         if question.kind == "slot":
             return self._handle_booking_slot(message, question)
         if question.kind == "confirm":
             return self._handle_booking_draft(message, question)
 
+        # 4. Resolve top-level intent choices only when no draft is bypassed.
         # A fresh explicit booking request resolves a top-level intent choice.
         # Pass the original message to collection, preserving every supplied slot.
         # Never bypass an active draft, cancellation choice or confirmation.
@@ -719,6 +723,7 @@ class DialogueManager:
                 action="resolve_choice",
             )
 
+        # 5. Handle contextual detours and reprompt if the choice is unresolved.
         # An ordinal that was not offered is not a general QA question.
         if CONTEXT_REFERENCE.fullmatch(message.casefold().strip(" .!?")):
             return self._reprompt(message, question)

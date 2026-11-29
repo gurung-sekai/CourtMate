@@ -164,6 +164,7 @@ def collect_details(
     initial: bool = False,
 ) -> BookingUpdate:
     """Merge one utterance into a booking frame, retaining ambiguities."""
+    # 1. Initialise or reuse the draft before extracting booking details.
     frame = session.frame
     if frame is None:
         frame = BookingFrame()
@@ -185,6 +186,7 @@ def collect_details(
     if result.entities:
         # New booking details make any earlier suggested times out of date.
         frame.offered_alternatives = ()
+    # 2. Distinguish corrections from ordinary slot filling.
     explicit_correction = re.search(
         r"\b(?:make it|change(?: it)? to|move(?: it)? to|actually|instead|rather|yes but)\b",
         text, re.IGNORECASE,
@@ -208,6 +210,7 @@ def collect_details(
         if short_answer in {"1", "one", "2", "two"}:
             frame.slots["duration"] = 60 if short_answer in {"1", "one"} else 120
 
+    # 3. Merge recognised slots and revalidate the combined draft.
     _merge_slots(session, frame, result, text, now=now, correcting=correcting,
                  spoken_period=spoken_period, rejected_past=rejected_past)
     validation_notice = _validate_slots(frame, now)
@@ -218,6 +221,7 @@ def collect_details(
     changed = frame.slots != previous
     missing = session.required_repair or next((key for key in SLOT_ORDER if frame.slots[key] is None), None)
 
+    # 4. A complete draft still requires explicit confirmation.
     if missing is None:
         session.phase = DialoguePhase.AWAITING_CONFIRMATION
         session.pending_question = PendingQuestion(
@@ -234,6 +238,7 @@ def collect_details(
             action="start_booking" if initial else "await_confirmation",
         )
 
+    # 5. Ask for the first unresolved slot and track repeated attempts.
     session.phase = DialoguePhase.COLLECTING
     prior = session.pending_question
     if (
@@ -247,6 +252,7 @@ def collect_details(
         )
     session.pending_question = prior
 
+    # 6. Explain invalid or ambiguous input before repeating the prompt.
     problem = next(
         (entity for entity in result.entities
          if entity.slot == missing and entity.status != "resolved"),

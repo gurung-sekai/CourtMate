@@ -1,7 +1,7 @@
 """Controlled entity and QA diagnostics on the annotated v1 development set.
 
 Run from repository root: python evaluation/evaluate_entities_qa.py
-Uses fixed reference dates and gold annotations from verification_cases_v1.csv.
+Uses fixed reference dates, the annotated GOLD values and routing_dev_v1.tsv.
 No participant data. Exact-source QA retrieval is not a semantic accuracy measure.
 """
 import argparse
@@ -12,6 +12,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# Gold slot values, including expected ambiguity and missing information.
 GOLD = {
     "V031": ("badminton", "tomorrow", "18:00", 60),
     "V032": ("tennis", "next_wednesday", "09:00", 120),
@@ -42,6 +43,7 @@ def main():
         cases = {r["case_id"]:r for r in csv.DictReader(f, delimiter="\t")}
     qa = QARetriever(root / "data/COMP3074-CW1-Dataset.csv")
     matcher = build_matcher(root, qa)
+    # Repeat entity checks on seven fixed dates to test relative-date interpretation.
     entity_rows = []
     for offset in range(7):
         now = datetime(2026, 11, 23, 14, tzinfo=timezone.utc) + timedelta(days=offset)
@@ -54,6 +56,7 @@ def main():
                     value = (now.date() + timedelta(days=7-now.weekday()+2)).isoformat()
                 status = "missing" if value is None else "ambiguous" if isinstance(value, tuple) else "resolved"
                 matches = [e for e in actual.entities if e.slot == slot]
+                # Match both the expected slot status and its value or candidates.
                 if status == "missing":
                     correct = not matches
                 elif status == "ambiguous":
@@ -64,6 +67,7 @@ def main():
                 entity_rows.append(dict(case=case_id, reference=now.date().isoformat(), slot=slot,
                     expected_status=status, expected=value, actual=[dict(status=e.status,value=e.value,candidates=e.candidates,text=e.text) for e in matches],
                     correct=correct,silent_wrong_resolution=silent))
+    # Compare retrieved question text with the annotated source, not world truth.
     qa_rows = []
     now = datetime(2026,11,25,14,tzinfo=timezone.utc)
     for case_id, source in QA_IDS.items():
@@ -79,6 +83,7 @@ def main():
         qa_rows.append(dict(case=case_id,utterance=msg,source_id=source,reference_questions=sorted(questions),
             retrieved_question=hit.question if hit else None, score=hit.score if hit else None,
             direct=direct,routed=routed,action=turn.action))
+    # Aggregate extraction and routing outcomes separately.
     def stats(rows):
         return dict(n=len(rows),correct=sum(r["correct"] for r in rows),silent_wrong_resolutions=sum(r["silent_wrong_resolution"] for r in rows))
     metrics = {"entity":stats(entity_rows),"per_slot":{s:stats([r for r in entity_rows if r["slot"]==s]) for s in SLOTS},

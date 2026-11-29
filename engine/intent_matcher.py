@@ -57,8 +57,8 @@ class IntentMatcher:
 
         # 0.20 rejects weak coverage-weighted similarities; 0.05 identifies
         # near-ties between different intent labels. These are initial heuristic
-        # settings, not calibrated probabilities; evaluate on development data
-        # before tuning and keep the held-out set untouched.
+        # settings, not calibrated probabilities. Evaluate tuning on development
+        # data; an independent test set is needed to establish generalisation.
         self.threshold = threshold
         self.margin = margin
 
