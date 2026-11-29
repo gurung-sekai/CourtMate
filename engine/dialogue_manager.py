@@ -83,6 +83,7 @@ class DialogueTurn:
     should_exit: bool = False
 
 
+# COMP3074 Lab 2: state-based dialogue management; see also Lecture 16.
 class DialogueManager:
     """Manage a session while routing messages to NLP components."""
 
@@ -409,6 +410,7 @@ class DialogueManager:
                 action="reprompt",
             )
 
+        # COMP3074 Conversational Design Lab, Section 2.1: explicit confirmation.
         # Only whole-message approval can create a reservation.
         # A question such as 'yes?' never counts as confirmation.
         if command in AFFIRMATIONS and not message.endswith("?"):

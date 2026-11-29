@@ -21,6 +21,8 @@ def to_uk_time(instant: datetime) -> datetime:
         raise ValueError("A timezone-aware datetime is required.")
     utc = instant.astimezone(timezone.utc)
     year = utc.year
+    # Summer Time Order 2002, art. 2: 01:00 GMT on the last Sundays of March and October.
+    # https://www.legislation.gov.uk/uksi/2002/262/made
     starts = datetime.combine(_last_sunday(year, 3), datetime.min.time(), timezone.utc) + timedelta(hours=1)
     ends = datetime.combine(_last_sunday(year, 10), datetime.min.time(), timezone.utc) + timedelta(hours=1)
     offset = timedelta(hours=1) if starts <= utc < ends else timedelta()

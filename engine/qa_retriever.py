@@ -68,6 +68,7 @@ class QARetriever:
         best_index = None
         best_score = 0.0
 
+        # COMP3074 Lab 1, Task 8: question answering via similarity retrieval.
         # Compare the input against every question in the dataset.
         for index, vector in enumerate(self.question_vectors):
             score = self.vectoriser.cosine_similarity(

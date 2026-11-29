@@ -43,6 +43,8 @@ class ExtractionResult:
         }
 
 
+# COMP3074 Lecture 3: rule-based NLP using regular expressions.
+# Python re reference: https://docs.python.org/3.13/library/re.html
 # The longer sport name must be matched before the shorter word "tennis".
 SPORT_PATTERN = re.compile(
     r"\b(?:table[\s-]+tennis|badminton|badmington|tennis|tenis|squash)\b",

@@ -82,6 +82,7 @@ class IntentMatcher:
             for term in self.vectoriser._terms(text)
             if " " not in term
         }
+        # CourtMate-specific heuristic: weight similarity by known-token coverage.
         # Penalise a tiny overlap with known intent vocabulary: a long unrelated
         # QA question containing "book" should not be a confident booking intent.
         coverage = (
@@ -89,6 +90,7 @@ class IntentMatcher:
             if words else 0.0
         )
 
+        # COMP3074 Lab 1 and Lecture 6 (Text Classification): similarity-based intent matching.
         matches = self.vectoriser.search(text, top_k=len(self.examples))
         # Compare the best example per label, not the top two examples overall;
         # two paraphrases of the same intent should not create a false ambiguity.

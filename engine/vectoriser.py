@@ -107,6 +107,7 @@ class TfidfVectoriser:
         vector_b: dict[str, float]
     ) -> float:
         """Calculate cosine similarity between sparse vectors."""
+        # COMP3074 Lab 1 (Representation and Similarity Search): cosine similarity.
         # Cosine = dot(a,b) / (||a|| ||b||), reducing length dependence.
         # Sparse dictionaries avoid constructing dense vectors for every word.
         dot_product = sum(

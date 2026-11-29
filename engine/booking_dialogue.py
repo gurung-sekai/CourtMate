@@ -307,6 +307,8 @@ def collect_details(
             notice = "I couldn't use that value. "
     if not changed and not result.entities and text.strip() and missing == "start_time":
         notice = "I couldn't recognise a start time. " + notice
+    # Pearl (2017), Designing Voice User Interfaces, ch. 2, Escalating Error.
+    # https://www.oreilly.com/library/view/designing-voice-user/9781491955406/ch02.html
     if prior.attempts == 2 and not frame.time_period:
         examples = {
             "sport": "For example, 'tennis'. ",
