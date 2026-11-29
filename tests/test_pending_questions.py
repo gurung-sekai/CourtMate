@@ -1,4 +1,4 @@
-"""Test pending questions in a session."""
+"""Test questions waiting for answers."""
 
 import unittest
 from pathlib import Path

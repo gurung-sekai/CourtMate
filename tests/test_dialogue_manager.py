@@ -29,7 +29,7 @@ class TestDialogueManager(unittest.TestCase):
         self.manager = DialogueManager(self.matcher, self.qa)
 
     def test_new_session(self):
-        """Conversations start without an active transaction."""
+        """Start chats without an active booking."""
 
         self.assertIsNone(self.manager.session.name)
         self.assertEqual(
@@ -69,7 +69,7 @@ class TestDialogueManager(unittest.TestCase):
         self.assertEqual(turn.response, "You're welcome!")
 
     def test_safe_exit(self):
-        """Only explicit farewell commands terminate a session."""
+        """End the chat only on clear goodbye commands."""
 
         first = self.manager.process("I quit tennis")
         second = self.manager.process("exit")

@@ -125,7 +125,7 @@ class TestTfidfVectoriser(unittest.TestCase):
         self.assertEqual(results, [])
 
     def test_reject_string_input(self):
-        """Reject a string instead of a collection of documents."""
+        """Reject a single string in place of a document collection."""
         with self.assertRaises(TypeError):
             self.vectoriser.fit("book tennis")
 
@@ -133,7 +133,7 @@ class TestTfidfVectoriser(unittest.TestCase):
             self.vectoriser.transform("book tennis")
 
     def test_empty_corpus(self):
-        """Reject an empty training collection."""
+        """Reject empty training data."""
         with self.assertRaises(ValueError):
             TfidfVectoriser().fit([])
 

@@ -63,7 +63,7 @@ class TestBookingValidator(unittest.TestCase):
         self.assertNotIn("badminton", issues[0].message)
 
     def test_no_sports_available(self):
-        """An empty policy gives a useful explanation."""
+        """Explain when no sports are allowed."""
         policy = BookingPolicy(allowed_sports=frozenset())
         frame = BookingFrame()
         frame.slots["sport"] = "tennis"

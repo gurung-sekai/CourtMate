@@ -81,7 +81,7 @@ class TestConversationLogger(unittest.TestCase):
         self.assertEqual(record["action"], "intent_response")
 
     def test_logs_current_booking_slots(self):
-        """Record a snapshot of the current booking frame."""
+        """Save the current booking draft."""
 
         frame = BookingFrame()
         frame.slots["sport"] = "badminton"
@@ -128,7 +128,7 @@ class TestConversationLogger(unittest.TestCase):
             ConversationLogger(self.log_path, participant_id="name@example.com")
 
     def test_cli_logging(self):
-        """Verify real chatbot turns can be logged."""
+        """Check that chatbot messages can be logged."""
 
         with patch(
             "builtins.input",

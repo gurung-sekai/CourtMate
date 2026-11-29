@@ -40,7 +40,7 @@ class TestDialogue(unittest.TestCase):
         self.assertIn("James", response)
 
     def test_help(self):
-        """Explain what the current prototype can do."""
+        """Explain what the chatbot can do."""
         response = respond("HELP", "help", None)
 
         self.assertIn("book a badminton or tennis court", response)
@@ -53,7 +53,7 @@ class TestDialogue(unittest.TestCase):
         self.assertEqual(response, "You're welcome!")
 
     def test_small_talk_uses_response_key(self):
-        """Choose replies by response key, not substrings."""
+        """Choose replies by response key, not partial words."""
         response = respond(
             "SMALL_TALK",
             "both courts please",

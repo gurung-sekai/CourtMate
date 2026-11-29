@@ -60,7 +60,7 @@ class TestRoutingRegressions(unittest.TestCase):
         self.assertLess(hijacked / len(questions), 0.02)
 
     def test_name_validation(self):
-        """Commands and negations must not be stored as names."""
+        """Do not store commands or negative replies as names."""
         for phrase in (
             "call me back", "call me later", "call me tomorrow",
             "my name is not important"
@@ -76,7 +76,7 @@ class TestRoutingRegressions(unittest.TestCase):
                 self.assertIsNone(extract_name(phrase))
 
     def test_fuzzy_goodbye_does_not_end_session(self):
-        """Only explicit farewell commands may close the chatbot."""
+        """Close the chatbot only on clear goodbye commands."""
         output = StringIO()
         with patch("builtins.input", side_effect=["i quit tennis", "help", "exit"]):
             with redirect_stdout(output):

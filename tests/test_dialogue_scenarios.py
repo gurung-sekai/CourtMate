@@ -163,7 +163,7 @@ class TestDialogueScenarios(unittest.TestCase):
         cls.matcher = build_matcher(root, cls.qa)
 
     def run_scenario(self, scenario, use_subtests=True):
-        """Run all steps through one fresh dialogue manager."""
+        """Run all steps in one new chat."""
 
         manager = DialogueManager(
             self.matcher, self.qa,
@@ -217,7 +217,7 @@ class TestDialogueScenarios(unittest.TestCase):
                 )
 
     def run_category(self, category):
-        """Run each scenario independently within a category."""
+        """Run each scenario in a separate chat."""
 
         for scenario in CURRENT_SCENARIOS[category]:
             self.run_scenario(scenario)

@@ -1,4 +1,4 @@
-"""Test court allocation and booking safety."""
+"""Test court selection and booking safety."""
 
 import unittest
 from pathlib import Path

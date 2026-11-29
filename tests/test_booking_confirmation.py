@@ -1,4 +1,4 @@
-"""Test explicit booking confirmation using a fixed clock and in-memory courts."""
+"""Test clear booking approval using a fixed clock and temporary bookings."""
 
 import unittest
 from datetime import datetime, timezone

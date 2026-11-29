@@ -29,12 +29,12 @@ class TestArchitectureRegressions(unittest.TestCase):
         cls.matcher = build_matcher(root, cls.qa)
 
     def setUp(self):
-        """Create a fresh dialogue session."""
+        """Start a new chat."""
 
         self.manager = DialogueManager(self.matcher, self.qa)
 
     def test_explicit_exit_phrases(self):
-        """End the session on explicit farewells."""
+        """End the chat on clear goodbye commands."""
 
         phrases = [
             "exit",
@@ -56,7 +56,7 @@ class TestArchitectureRegressions(unittest.TestCase):
                 self.assertEqual(turn.action, "exit")
 
     def test_non_exit_messages(self):
-        """Keep the session open on unclear farewells."""
+        """Keep the chat open on unclear goodbye messages."""
 
         phrases = [
             "later",

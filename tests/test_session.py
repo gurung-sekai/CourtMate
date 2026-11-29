@@ -20,7 +20,7 @@ class TestSession(unittest.TestCase):
         self.assertIsNone(session.frame)
 
     def test_booking_frame_slots(self):
-        """A new booking frame should have empty slots."""
+        """Start a new booking with empty details."""
         frame = BookingFrame()
 
         self.assertIsNone(frame.slots["sport"])

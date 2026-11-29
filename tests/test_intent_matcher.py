@@ -8,7 +8,7 @@ from engine.qa_retriever import QARetriever
 
 
 class TestIntentMatcher(unittest.TestCase):
-    """Check that user messages are classified correctly."""
+    """Check that messages match the correct intents."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -68,7 +68,7 @@ class TestIntentMatcher(unittest.TestCase):
             self.matcher.predict(None)
 
     def test_similarity_range(self):
-        """Similarity scores should remain within valid bounds."""
+        """Keep similarity scores within the valid range."""
         result = self.matcher.predict("hello")
 
         self.assertGreaterEqual(result.score, 0.0)

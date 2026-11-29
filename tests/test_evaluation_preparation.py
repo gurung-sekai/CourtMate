@@ -1,4 +1,4 @@
-"""Test CSV conversion and splitting using synthetic data."""
+"""Test CSV conversion and splitting using sample data."""
 
 import csv
 import tempfile
