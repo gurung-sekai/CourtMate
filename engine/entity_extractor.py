@@ -265,7 +265,7 @@ VAGUE_TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re
 # Periods constrain a supplied clock hour; they never supply one themselves.
 PERIOD_HOURS = {
     "morning": range(0, 12),
-    "afternoon": range(12, 17),
+    "afternoon": range(12, 18),
     "evening": range(17, 24),
     "tonight": range(17, 24),
 }
@@ -305,7 +305,7 @@ TIME_PATTERN = re.compile(
     # Compact 24-hour time is restricted to an explicit time cue or reply.
     r"|\bat\s+(?P<compact_hour>\d{2})(?P<compact_minute>\d{2})\b"
     r"|(?<![\w/])(?P<ampm_hour>\d{1,2})\s*(?P<ampm_suffix>am|pm)\b"
-    r"|\b(?:make\s+it|change\s+to|move\s+to)\s+(?P<change_hour>\d{1,2})\b(?!\s*(?:am|pm|:|\.\d))"
+    r"|\b(?:make\s+it|change\s+to|move\s+to)\s+(?P<change_hour>\d{1,2})\b(?!\s*(?:am|pm|:|\.\d|h\b|hrs?\b|hours?\b|mins?\b|minutes?\b))"
     r"|\bat\s+(?P<at_hour>\d{1,2})\b(?![:.])"
     r"(?!\s*(?:hours?|hrs?|minutes?|mins?)\b)",
     re.IGNORECASE,
