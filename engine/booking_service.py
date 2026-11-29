@@ -1,7 +1,7 @@
-"""Manage court reservations in memory.
+"""Manage court bookings in memory.
 
-Bookings are not saved permanently. The dialogue manager calls create_booking
-only after explicit user confirmation.
+Bookings are not saved permanently. The dialogue manager calls
+create_booking only after clear user approval.
 """
 
 from collections.abc import Callable
@@ -27,7 +27,7 @@ COURTS_BY_SPORT = {
 
 @dataclass(frozen=True)
 class BookingRecord:
-    """Store one confirmed reservation."""
+    """Store a confirmed booking."""
 
     booking_id: str
     owner: str
@@ -40,7 +40,7 @@ class BookingRecord:
 
 @dataclass(frozen=True)
 class BookingResult:
-    """Store a booking result and its explanation."""
+    """Store the booking result and message."""
 
     status: str
     message: str
@@ -64,7 +64,7 @@ def _overlap(
     second_start: str,
     second_duration: int,
 ) -> bool:
-    """Check whether two time slots overlap, excluding touching endpoints."""
+    """Check if two bookings share time, not just an end or start point."""
     first = _minutes(first_start)
     second = _minutes(second_start)
     return first < second + second_duration and second < first + first_duration
@@ -87,7 +87,7 @@ class BookingService:
     def list_bookings(self, owner: str) -> tuple[BookingRecord, ...]:
         """List bookings for a name.
 
-        This prototype does not verify identity and is not suitable for real bookings.
+        Names are not verified. This is not a real booking service.
         """
         if not isinstance(owner, str) or not owner.strip():
             return ()
@@ -98,7 +98,7 @@ class BookingService:
         )
 
     def bookings_by_reference(self, references: list[str]) -> tuple[BookingRecord, ...]:
-        """List bookings made during the current session."""
+        """List bookings made in the current chat."""
         allowed = set(references)
         return tuple(booking for booking in self._bookings if booking.booking_id in allowed)
 
@@ -120,9 +120,9 @@ class BookingService:
         *,
         owner: str | None = None,
     ) -> tuple[str, ...]:
-        """Find free courts without reserving them.
+        """Find free courts without booking them.
 
-        Also check for overlapping bookings if an owner is supplied.
+        If a name is given, also check that person's other bookings.
         """
         frame = BookingFrame(slots={
             "sport": sport,
@@ -207,9 +207,9 @@ class BookingService:
         return tuple(nearby[:limit])
 
     def create_booking(self, owner: str, frame: BookingFrame) -> BookingResult:
-        """Check the details again and reserve one court, or change nothing.
+        """Check the details again and book one court, or change nothing.
 
-        This single-process prototype does not support simultaneous users.
+        This prototype does not support simultaneous users.
         """
         if not isinstance(owner, str) or not owner.strip():
             return BookingResult(

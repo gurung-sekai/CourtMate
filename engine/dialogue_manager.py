@@ -1,4 +1,4 @@
-"""Manage messages, dialogue context and pending questions."""
+"""Manage the chat and questions waiting for answers."""
 
 import re
 
@@ -77,7 +77,7 @@ NO_RESERVATION_CHANGED = "No reservation has been changed."
 
 @dataclass(frozen=True)
 class DialogueTurn:
-    """Store one turn's response, meaning and action."""
+    """Store a reply, its meaning and the action taken."""
 
     response: str
     interpretation: Interpretation
@@ -87,7 +87,7 @@ class DialogueTurn:
 
 # COMP3074 Lab 2: state-based dialogue management; see also Lecture 16.
 class DialogueManager:
-    """Manage a conversation and route messages."""
+    """Manage a chat and decide how to handle messages."""
 
     def __init__(
         self,
@@ -109,7 +109,7 @@ class DialogueManager:
         self.session = SessionState()
 
     def _clear_task(self) -> None:
-        """Clear the current task but keep the name and confirmed bookings."""
+        """Clear the task but keep the name and confirmed bookings."""
         self.session.pending_question = None
         self.session.suspended_question = None
         self.session.frame = None
@@ -129,7 +129,7 @@ class DialogueManager:
         )
 
     def _chosen_intent(self, message: str, question: PendingQuestion) -> str | None:
-        """Match an explicit option without guessing."""
+        """Match a clear choice without guessing."""
         assert isinstance(question.expected, tuple)
         text = message.casefold().strip(" .!?")
         index: int | None = None
@@ -162,7 +162,7 @@ class DialogueManager:
         return None
 
     def _reprompt(self, text: str, question: PendingQuestion) -> DialogueTurn:
-        """Keep the pending question when a reply is unclear."""
+        """Keep the question active if the reply is unclear."""
         question.attempts += 1
         hint = (
             " You can type 'start over' to clear this question."
@@ -176,7 +176,7 @@ class DialogueManager:
 
 
     def _question_prompt(self, question: PendingQuestion) -> str:
-        """Repeat the pending question."""
+        """Repeat the question waiting for an answer."""
         if question.kind == "choice":
             return self._choice_prompt(question)
         frame = self.session.frame
@@ -221,7 +221,7 @@ class DialogueManager:
     def _qa_turn(
         self, message: str, question: PendingQuestion | None = None,
     ) -> DialogueTurn | None:
-        """Answer a dataset question and keep the pending question."""
+        """Answer a dataset question and keep the current question."""
         answer = self.qa_retriever.search(message)
         if answer is None:
             return None
@@ -241,7 +241,7 @@ class DialogueManager:
         self, message: str, question: PendingQuestion,
         *, excluded_intents: tuple[str, ...] | set[str],
     ) -> DialogueTurn | None:
-        """Handle a separate request and return to the pending question."""
+        """Handle a separate request, then return to the current question."""
         result = self.matcher.predict(message)
         if result.status == "unknown":
             return self._qa_turn(message, question)
@@ -298,7 +298,7 @@ class DialogueManager:
                 or re.search(r"\bcourt\b", message, re.IGNORECASE) is not None)
 
     def _implicit_booking_request(self, message: str) -> bool:
-        """Recognise booking requests that omit a booking verb."""
+        """Recognise booking requests without words like 'book' or 'reserve'."""
         opener = IMPLICIT_BOOKING_PATTERN.match(message)
         if opener is None:
             return False
@@ -323,7 +323,7 @@ class DialogueManager:
 
     def _start_booking(self, message: str, *, resolved_choice: bool = False,
                        task: str = "BOOK") -> DialogueTurn:
-        """Start a draft and collect missing details."""
+        """Start a draft and ask for missing details."""
         repeat = (
             message.casefold().strip(" .!?") in REPEAT_PHRASES
             and self.session.last_confirmed_sport is not None
@@ -366,7 +366,7 @@ class DialogueManager:
         )
 
     def _handle_booking_slot(self, message: str, question: PendingQuestion) -> DialogueTurn:
-        """Extract booking details before handling separate questions."""
+        """Read booking details before handling separate questions."""
         name_turn = self._name_turn(message, question)
         if name_turn is not None:
             return name_turn
@@ -691,7 +691,7 @@ class DialogueManager:
         )
 
     def _handle_pending(self, message: str) -> DialogueTurn:
-        """Handle the pending question before general intent matching."""
+        """Handle the current question before general intent matching."""
         question = self.session.pending_question
         assert question is not None
 
@@ -838,11 +838,12 @@ class DialogueManager:
         return self._reprompt(message, question)
 
     def process(self, message: str) -> DialogueTurn:
-        """Process one message and update the conversation.
+        """Process a message and update the chat.
 
-        Check global commands and safety rules first, then pending questions.
-        Next check identity, context and booking rules. Use intent matching,
-        dataset QA and fallback last. This order protects booking confirmations.
+        Check commands and safety rules first, then pending questions.
+        Next check names, context and booking rules. Use intent matching,
+        question answering and the fallback reply last. This order protects
+        booking confirmations.
         """
         if not isinstance(message, str):
             raise TypeError("The message must be a string.")

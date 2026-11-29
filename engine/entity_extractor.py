@@ -1,4 +1,4 @@
-"""Extract booking details and keep their positions in the text."""
+"""Find booking details and their positions in the message."""
 
 import re
 from dataclasses import dataclass, replace
@@ -15,7 +15,7 @@ SlotValue = str | int
 
 @dataclass(frozen=True)
 class EntityMatch:
-    """Store one recognised detail and its text position."""
+    """Store a detail and its position in the message."""
 
     slot: SlotName
     text: str
@@ -54,7 +54,7 @@ SUPPORTED_SPORTS = {"badminton", "tennis"}
 
 
 def extract_sports(text: str) -> tuple[EntityMatch, ...]:
-    """Recognise sports, including unsupported ones, by whole words."""
+    """Find whole sport names, including unsupported sports."""
     matches = list(SPORT_PATTERN.finditer(text))
     # Negated alternatives and repeated mentions are not conflicting sports.
     positive = [
@@ -138,7 +138,7 @@ MONTHS = {
 
 
 def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
-    """Convert dates to ISO format using the local clock."""
+    """Convert dates to YYYY-MM-DD using the local clock."""
     entities = []
     now = to_uk_time(now)
 
@@ -320,7 +320,7 @@ def format_time(hour: int, minute: int) -> str:
 def extract_times(
     text: str, *, expected_time: bool = False, period_hint: str | None = None,
 ) -> tuple[EntityMatch, ...]:
-    """Extract times and use the known period to resolve unclear hours."""
+    """Read times and use the known time period to clarify unclear hours."""
     entities = []
     # 1. Derive a period constraint without inventing an exact time.
     explicit_period = time_period(text)
@@ -611,7 +611,7 @@ COMPOUND_DURATION_PATTERN = re.compile(
 
 
 def parse_duration_amount(text: str) -> int:
-    """Convert a number or number word to an integer."""
+    """Convert digits or number words to an integer."""
     text = text.casefold()
     # Cap huge input before converting; any such duration fails policy validation.
     if text.isdecimal():
@@ -621,13 +621,13 @@ def parse_duration_amount(text: str) -> int:
 
 
 def _overlaps(match: re.Match[str], entities: list[EntityMatch]) -> bool:
-    """Check whether a match overlaps an earlier detail."""
+    """Check if a match overlaps a detail already found."""
     return any(match.start() < entity.span[1] and entity.span[0] < match.end()
                for entity in entities)
 
 
 def extract_durations(text: str) -> tuple[EntityMatch, ...]:
-    """Extract durations in minutes without counting the same text twice."""
+    """Read booking lengths in minutes without counting text twice."""
     entities = []
 
     # 1. Preserve ambiguous ranges and incomplete expressions first.
@@ -731,7 +731,7 @@ def extract_entities(
     text: str, *, now: datetime, expected_time: bool = False,
     period_hint: str | None = None,
 ) -> ExtractionResult:
-    """Combine extracted details and their text positions."""
+    """Combine details and keep their text positions."""
     if not isinstance(text, str):
         raise TypeError("Input must be a string.")
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:

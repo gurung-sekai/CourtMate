@@ -1,4 +1,4 @@
-"""Store the meaning of a user message."""
+"""Store the meaning of a message."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -17,7 +17,7 @@ InterpretationKind = Literal[
 
 @dataclass(frozen=True)
 class Interpretation:
-    """Store details recognised in a message."""
+    """Store details found in a message."""
 
     text: str
     kind: InterpretationKind

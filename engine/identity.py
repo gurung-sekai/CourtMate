@@ -49,7 +49,7 @@ INVALID_NAME_WORDS = {
 
 
 def _format_name(candidate: str) -> str:
-    """Keep existing capitals; tidy all-lowercase names."""
+    """Keep existing capitals; capitalise all-lowercase names."""
     return candidate if any(letter.isupper() for letter in candidate) else candidate.title()
 
 
@@ -102,7 +102,7 @@ BARE_NAME_PATTERN = re.compile(
 
 
 def bare_name(message: str) -> str | None:
-    """Find a possible short name; the dialogue manager checks context."""
+    """Find a possible short name for the dialogue manager to check."""
     clean = message.strip().rstrip(".!")
     if not BARE_NAME_PATTERN.fullmatch(clean) or clean.casefold() in NON_NAME_REPLIES:
         return None

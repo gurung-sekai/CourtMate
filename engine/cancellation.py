@@ -17,7 +17,7 @@ CANCELLATION_NEGATION = re.compile(
 
 
 def cancellation_kind(message: str) -> str | None:
-    """Distinguish cancellation requests from questions and negation."""
+    """Tell cancellation requests apart from questions and refusals."""
     if not CANCELLATION_REFERENCE.search(message):
         return None
     if CANCELLATION_NEGATION.search(message):

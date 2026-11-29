@@ -1,4 +1,4 @@
-"""Collect booking details and update drafts without reserving courts."""
+"""Collect booking details without making a reservation."""
 
 import re
 from dataclasses import dataclass
@@ -27,7 +27,7 @@ BOOKING_POLICY = DEFAULT_BOOKING_POLICY
 
 @dataclass(frozen=True)
 class BookingUpdate:
-    """Store the draft update and its response."""
+    """Store the draft update and reply."""
 
     response: str
     action: str
@@ -46,7 +46,7 @@ def period_prompt(period: str) -> str:
 
 
 def pending_prompt(question: PendingQuestion, period: str | None = None) -> str:
-    """Describe the question waiting for an answer."""
+    """Explain the question waiting for an answer."""
     if question.kind == "slot":
         assert isinstance(question.expected, str)
         if question.expected == "start_time" and period:
@@ -63,7 +63,7 @@ def pending_prompt(question: PendingQuestion, period: str | None = None) -> str:
 def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionResult, text: str, *,
                  now: datetime, correcting: bool, spoken_period: str | None,
                  rejected_past: bool) -> None:
-    """Update slots without guessing unclear corrections."""
+    """Update booking details without guessing unclear changes."""
     # Fill duration before time so duration may disambiguate "at 9".
     for slot in ("sport", "date", "duration", "start_time"):
         matches = [entity for entity in result.entities if entity.slot == slot]
@@ -112,7 +112,7 @@ def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionR
 
 
 def _validate_slots(frame: BookingFrame, now: datetime) -> str:
-    """Clear invalid details and explain the first problem."""
+    """Remove invalid details and explain the first problem."""
     # Enforce basic booking rules before presenting a draft for confirmation.
     # The booking service checks these rules and court availability again on 'yes'.
     policy = BOOKING_POLICY
@@ -160,7 +160,7 @@ def collect_details(
     initial: bool = False,
     force_correction: bool = False,
 ) -> BookingUpdate:
-    """Add booking details while keeping unclear values unresolved."""
+    """Add booking details and leave unclear values unresolved."""
     # 1. Initialise or reuse the draft before extracting booking details.
     frame = session.frame
     if frame is None:

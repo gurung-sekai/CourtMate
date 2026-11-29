@@ -1,1 +1,1 @@
-"""CourtMate's language and dialogue components."""
+"""CourtMate's chatbot modules."""

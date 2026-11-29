@@ -29,7 +29,7 @@ class IntentMatcher:
         margin: float = 0.05,
         background_questions: Sequence[str] = ()
     ) -> None:
-        """Load examples and calculate TF-IDF with optional background questions."""
+        """Load examples and calculate TF-IDF using optional background questions."""
         with open(intents_path, "r", encoding="utf-8") as file:
             data = json.load(file)
 

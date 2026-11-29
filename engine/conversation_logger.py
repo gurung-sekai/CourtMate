@@ -1,5 +1,5 @@
 
-"""Save conversations as JSONL records."""
+"""Save chats as JSONL records."""
 
 import json
 import re
@@ -13,7 +13,7 @@ from engine.session import SessionState
 
 
 class ConversationLogger:
-    """Save one record for each conversation turn."""
+    """Save one record for each chat turn."""
 
     def __init__(
         self,
@@ -37,7 +37,7 @@ class ConversationLogger:
         turn: DialogueTurn,
         session: SessionState
     ) -> None:
-        """Append a conversation turn to the log."""
+        """Add a chat turn to the log."""
 
         timestamp = self.clock()
 

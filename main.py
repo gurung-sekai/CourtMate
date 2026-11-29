@@ -1,5 +1,5 @@
 
-"""Run CourtMate's command-line chatbot."""
+"""Run the CourtMate chatbot in the terminal."""
 
 import argparse
 import sys
@@ -12,7 +12,7 @@ from engine.qa_retriever import QARetriever
 
 
 def main(log_path: str | Path | None = None, *, participant_id: str | None = None) -> None:
-    """Start an interactive conversation with CourtMate."""
+    """Start a chat with CourtMate."""
 
     project_folder = Path(__file__).resolve().parent
 

@@ -7,13 +7,13 @@ SPORT_PROMPT = "Which sport would you like: badminton or tennis?"
 
 
 def readable_date(value: str) -> str:
-    """Format a stored date for display."""
+    """Format a date for display."""
     day = date.fromisoformat(value)
     return f"{day.strftime('%a')} {day.day} {day.strftime('%b %Y')}"
 
 
 def readable_time(value: str) -> str:
-    """Convert 24-hour time to readable 12-hour time."""
+    """Show a 24-hour time in 12-hour format."""
     hour, minute = map(int, value.split(":"))
     clock_hour = hour % 12 or 12
     suffix = "am" if hour < 12 else "pm"
@@ -21,7 +21,7 @@ def readable_time(value: str) -> str:
 
 
 def readable_duration(minutes: int) -> str:
-    """Choose the correct wording for the booking length."""
+    """Choose the wording for the booking length."""
     if minutes % 60 == 0:
         hours = minutes // 60
         return f"{hours} hour" if hours == 1 else f"{hours} hours"

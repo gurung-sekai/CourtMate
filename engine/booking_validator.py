@@ -12,7 +12,7 @@ from engine.booking_nlg import readable_time
 
 @dataclass(frozen=True)
 class BookingPolicy:
-    """Store the sports centre's booking rules."""
+    """Store the centre's booking rules."""
 
     allowed_sports: frozenset[str]
     max_advance_days: int = 14
@@ -48,7 +48,7 @@ def validate_booking(
     *,
     policy: BookingPolicy
 ) -> tuple[ValidationIssue, ...]:
-    """Store any booking validation errors."""
+    """Return any booking errors."""
 
     issues: list[ValidationIssue] = []
 
@@ -237,7 +237,7 @@ def validate_duration(
     start_time: str | int | None,
     policy: BookingPolicy,
 ) -> tuple[ValidationIssue, ...]:
-    """Check the duration and closing time."""
+    """Check the booking length and closing time."""
     if value is None or value == "":
         return (ValidationIssue("duration", "missing_duration",
                                 "How long would you like to book for?"),)
@@ -277,10 +277,7 @@ def validate_complete_booking(
     policy: BookingPolicy,
     now: datetime,
 ) -> tuple[ValidationIssue, ...]:
-    """Check every booking detail before saving a reservation.
-
-    Do not assume earlier dialogue checks were completed.
-    """
+    """Check all booking details again before saving a reservation."""
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")
 
