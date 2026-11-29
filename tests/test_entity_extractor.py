@@ -1,4 +1,4 @@
-"""Tests for CourtMate's booking entity extraction."""
+"""Test booking entity extraction."""
 
 import unittest
 from datetime import datetime
@@ -14,7 +14,7 @@ FROZEN_NOW = datetime(
 
 
 class TestEntityExtractor(unittest.TestCase):
-    """Check entity values, ambiguities, and original text spans."""
+    """Check values, ambiguity and text positions."""
 
     def extract(self, text):
         return extract_entities(text, now=FROZEN_NOW)

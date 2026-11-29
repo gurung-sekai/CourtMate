@@ -1,5 +1,5 @@
 
-"""Scenario-based tests for CourtMate's dialogue behaviour."""
+"""Test multi-turn conversations."""
 
 import unittest
 from datetime import datetime
@@ -151,7 +151,7 @@ FUTURE_SCENARIOS = {
 
 
 class TestDialogueScenarios(unittest.TestCase):
-    """Evaluate multi-turn conversations as scenario sequences."""
+    """Run conversation scenarios."""
 
     @classmethod
     def setUpClass(cls):
@@ -183,7 +183,7 @@ class TestDialogueScenarios(unittest.TestCase):
                 self.check_step(manager, step)
 
     def check_step(self, manager, step):
-        """Assert the action and any expected session changes."""
+        """Check actions and session changes."""
 
         turn = manager.process(step["input"])
 

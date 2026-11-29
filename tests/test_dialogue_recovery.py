@@ -1,4 +1,4 @@
-"""Check clarification recovery and context-sensitive help."""
+"""Test clarification and contextual help."""
 
 import unittest
 from datetime import datetime, timezone

@@ -1,5 +1,5 @@
 
-"""Tests for CourtMate's TF-IDF vectoriser."""
+"""Test the TF-IDF vectoriser."""
 
 import math
 import unittest
@@ -138,7 +138,7 @@ class TestTfidfVectoriser(unittest.TestCase):
             TfidfVectoriser().fit([])
 
     def test_single_document(self):
-        """One document gives zero IDF with the Lab 1 formula."""
+        """Check zero IDF for one document using Lab 1's formula."""
         vectoriser = TfidfVectoriser().fit(["book tennis"])
 
         self.assertEqual(

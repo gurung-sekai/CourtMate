@@ -1,4 +1,4 @@
-"""Tests for CourtMate's session state and interpretation objects."""
+"""Test session state and interpretation."""
 
 import unittest
 from dataclasses import FrozenInstanceError
@@ -9,7 +9,7 @@ from engine.session import BookingFrame, DialoguePhase, SessionState
 
 
 class TestSession(unittest.TestCase):
-    """Test session state and interpretation objects."""
+    """Check session and interpretation data."""
 
     def test_initial_session_state(self):
         """A new conversation should begin with no active task."""

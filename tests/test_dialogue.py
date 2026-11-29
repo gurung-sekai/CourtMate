@@ -1,5 +1,5 @@
 
-"""Tests for CourtMate's basic conversation features."""
+"""Test basic conversation features."""
 
 import unittest
 
@@ -23,7 +23,7 @@ class TestDialogue(unittest.TestCase):
         )
 
     def test_non_name_statements(self):
-        """Avoid interpreting unrelated messages as names."""
+        """Reject unrelated messages as names."""
         self.assertIsNone(extract_name("I am tired"))
         self.assertIsNone(extract_name("I want to book tennis"))
 
@@ -53,7 +53,7 @@ class TestDialogue(unittest.TestCase):
         self.assertEqual(response, "You're welcome!")
 
     def test_small_talk_uses_response_key(self):
-        """Responses must depend on keys, not message substrings."""
+        """Choose replies by response key, not substrings."""
         response = respond(
             "SMALL_TALK",
             "both courts please",
@@ -68,7 +68,7 @@ class TestDialogue(unittest.TestCase):
         )
 
     def test_booking_safety(self):
-        """Do not claim that an unfinished transaction succeeded."""
+        """Never claim an unfinished booking succeeded."""
         booking = respond("BOOK", "book tennis", None)
         cancellation = respond(
             "CANCEL_BOOKING",

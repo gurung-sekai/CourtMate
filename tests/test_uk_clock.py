@@ -1,4 +1,4 @@
-"""Regression tests for UK civil time without tzdata."""
+"""Test UK time without external timezone data."""
 import unittest
 from datetime import datetime, timedelta, timezone
 

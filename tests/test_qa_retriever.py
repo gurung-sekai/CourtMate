@@ -1,4 +1,4 @@
-"""Tests for CourtMate's question-answering system."""
+"""Test question answering."""
 
 import unittest
 from pathlib import Path

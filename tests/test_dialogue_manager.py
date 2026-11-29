@@ -1,5 +1,5 @@
 
-"""Tests for CourtMate's dialogue manager."""
+"""Test the dialogue manager."""
 
 import unittest
 from pathlib import Path
@@ -15,7 +15,7 @@ class TestDialogueManager(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        """Load the NLP components using production configuration."""
+        """Load the chatbot's NLP setup."""
 
         root = Path(__file__).resolve().parents[1]
         dataset = root / "data" / "COMP3074-CW1-Dataset.csv"
@@ -79,7 +79,7 @@ class TestDialogueManager(unittest.TestCase):
         self.assertEqual(second.action, "exit")
 
     def test_booking_is_draft_only(self):
-        """Recognising a booking starts collection but never commits."""
+        """Start a draft without reserving a court."""
         turn = self.manager.process("Book a court")
         self.assertEqual(turn.action, "start_booking")
         self.assertEqual(self.manager.session.phase, DialoguePhase.COLLECTING)
@@ -87,7 +87,7 @@ class TestDialogueManager(unittest.TestCase):
         self.assertEqual(self.manager.session.pending_question.kind, "slot")
 
     def test_context_references_do_not_trigger_qa(self):
-        """Short references without a pending question need context."""
+        """Ask for context when a reply has no pending question."""
         for message in ("the first one", "second option", "the last one"):
             with self.subTest(message=message):
                 turn = self.manager.process(message)

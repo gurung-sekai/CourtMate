@@ -1,4 +1,4 @@
-"""Check that shared dialogue routing keeps existing conversation behaviour."""
+"""Test shared routing and existing dialogue behaviour."""
 
 import unittest
 from datetime import datetime, timezone

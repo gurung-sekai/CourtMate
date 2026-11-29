@@ -1,4 +1,4 @@
-"""Verify the researcher-only booking fixtures (not usability results)."""
+"""Test usability task setup, not participant results."""
 import unittest
 from datetime import datetime, timezone
 from engine.booking_service import COURTS_BY_SPORT

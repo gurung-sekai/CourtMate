@@ -1,4 +1,4 @@
-"""Tests for CourtMate's intent recognition."""
+"""Test intent recognition."""
 
 import unittest
 from pathlib import Path
@@ -12,7 +12,7 @@ class TestIntentMatcher(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        """Build the matcher using the same setup as the chatbot."""
+        """Use the chatbot's matcher setup."""
         project_root = Path(__file__).resolve().parents[1]
         dataset_file = (
             project_root / "data" / "COMP3074-CW1-Dataset.csv"
@@ -44,7 +44,7 @@ class TestIntentMatcher(unittest.TestCase):
                 self.assertEqual(result.intent, expected_intent)
 
     def test_capitalisation(self):
-        """Capital letters and punctuation should not change intent."""
+        """Ignore capitalisation and punctuation when matching."""
         result = self.matcher.predict("HELLO!!!")
 
         self.assertEqual(result.intent, "GREETING")

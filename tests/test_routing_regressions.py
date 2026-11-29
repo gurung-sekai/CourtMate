@@ -1,4 +1,4 @@
-"""Regression tests for routing, identity and safe session endings."""
+"""Test routing, names and safe exits."""
 
 import unittest
 from contextlib import redirect_stdout
@@ -16,11 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestRoutingRegressions(unittest.TestCase):
-    """Prevent known mistakes from returning as the chatbot grows."""
+    """Check previously fixed routing errors."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        """Use the same intent configuration as production."""
+        """Use the chatbot's intent setup."""
         cls.qa = QARetriever(
             ROOT / "data" / "COMP3074-CW1-Dataset.csv"
         )
@@ -51,7 +51,7 @@ class TestRoutingRegressions(unittest.TestCase):
                 self.assertIsNotNone(self.qa.search(question))
 
     def test_general_question_hijack_rate(self):
-        """Check misrouting across distinct questions in the lab dataset."""
+        """Check routing across unique lab dataset questions."""
         questions = {row["Question"] for row in self.qa.records}
         hijacked = sum(
             self.matcher.predict(question).status != "unknown"
@@ -86,7 +86,7 @@ class TestRoutingRegressions(unittest.TestCase):
         self.assertIn("Goodbye", text)
 
     def test_checkpoint_dialogue(self):
-        """All core checkpoint prompts work together."""
+        """Check core prompts in sequence."""
         output = StringIO()
         messages = [
             "hello", "my name is James", "what is my name",
