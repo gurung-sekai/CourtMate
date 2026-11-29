@@ -338,7 +338,7 @@ class DialogueManager:
         self.session.suspended_question = None
         update = collect_details(self.session, message, now=self.clock(), initial=True)
         update = self._availability_update(update)
-        # AI-assisted audit fix: recognise an introduction before a booking request.
+        # Recognise an introduction before a booking request.
         # Only the leading clause is checked using the existing name rules.
         greeting = ""
         if self.session.name is None:
@@ -601,7 +601,7 @@ class DialogueManager:
 
         # Questions are detours, not consent. Preserve the draft and resume
         # confirmation after answering a knowledge question.
-        # AI-assisted audit fix: question-shaped requests can correct a draft.
+        # Question-shaped requests can correct a draft.
         # Anchor correction cues to avoid treating ordinary knowledge questions
         # containing a time as requests to change a reservation.
         extraction = extract_entities(message, now=self.clock())

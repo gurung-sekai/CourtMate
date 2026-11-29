@@ -1,7 +1,7 @@
 """Compare three intent classifiers on labelled development cases.
 
 Requires scikit-learn for evaluation only. Uses the recovered original
-method with AI-assisted formatting and TSV support. No training data changes.
+method with TSV support. No training data changes.
 """
 
 import argparse

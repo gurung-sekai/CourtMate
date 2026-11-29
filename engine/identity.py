@@ -1,7 +1,5 @@
 """Recognise and check user names."""
 
-# AI-assisted robustness refinements; see README and the report AI statement.
-
 import re
 
 # Recognise clear name statements without treating every

@@ -1,4 +1,4 @@
-"""Run 36 automated development scenarios (AI-assisted code).
+"""Run 36 automated development scenarios.
 
 Run from the project root. --root selects a version; --out saves results.
 A fixed clock keeps runs comparable. Timings measure system response,

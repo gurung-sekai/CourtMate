@@ -1,4 +1,4 @@
-"""AI-assisted tests for conversational recovery."""
+"""Test conversational recovery."""
 
 import unittest
 from datetime import datetime, timezone
@@ -147,7 +147,7 @@ class PeriodTimeTests(unittest.TestCase):
 
 
 class ModalAndRangeTests(unittest.TestCase):
-    """AI-assisted tests for corrections and time ranges."""
+    """Test corrections and time ranges."""
 
     def test_modal_time_corrections(self):
         for message, expected in (
@@ -211,7 +211,7 @@ class ModalAndRangeTests(unittest.TestCase):
 
 
 class FinalIdentityAndRecoveryTests(unittest.TestCase):
-    """AI-assisted tests for names and booking requests."""
+    """Test names and booking requests."""
 
     def test_name_prompt_accepts_natural_introductions(self):
         for message in (

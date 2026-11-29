@@ -3,8 +3,6 @@
 Availability checks may prepare a draft, but never confirm a booking.
 """
 
-# AI-assisted robustness refinements; see README and the report AI statement.
-
 import re
 
 from engine.booking_requests import BOOKING_REQUEST_PATTERN
