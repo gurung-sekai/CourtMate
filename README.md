@@ -10,7 +10,7 @@ python evaluation/retest_routing.py
 python evaluation/evaluate_entities_qa.py
 ```
 
-Logging is opt-in with `python main.py --log`. Bookings are fictional and held in memory. The evaluation scripts above use automated development cases, not participant responses. Generative AI use is disclosed in the accompanying report's AI statement.
+Logging is opt-in with `python main.py --log`. Bookings are fictional and held in memory. The evaluation scripts above use automated development cases, not participant responses.
 
 Classifier comparison (evaluation only):
 
