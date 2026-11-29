@@ -1,7 +1,7 @@
 {
   "provenance": {
     "source": "JSON metric summaries printed by GitHub Actions; not full artifact traces",
-    "workflow_run": "https://github.com/gurung-sekai/CourtMate/actions/runs/46306608265",
+    "workflow_run_id": "46306608265",
     "evaluated_revision": "22c6be84995c17a6a9fe48fd83da39d4efa8de70",
     "runner_revision": "22c6be84995c17a6a9fe48fd83da39d4efa8de70",
     "baseline_revision": "873c9fd0ef363a8802bbecb6949578e3b566a058",
@@ -108,6 +108,6 @@
     "tests_passed": 339,
     "stress_turns": 28480,
     "stress_crashes": 0,
-    "workflow_run": "https://github.com/gurung-sekai/CourtMate/actions/runs/46306608259"
+    "workflow_run_id": "46306608259"
   }
 }

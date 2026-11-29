@@ -1,8 +1,8 @@
 {
   "provenance": {
     "source": "JSON metric summaries printed by GitHub Actions; not full artifact traces",
-    "workflow_run": "https://github.com/gurung-sekai/CourtMate/actions/runs/46303028025",
-    "artifact": "https://github.com/gurung-sekai/CourtMate/actions/runs/46303028025/artifacts/15326299498",
+    "workflow_run_id": "46303028025",
+    "artifact_id": "15326299498",
     "evaluated_revision": "91420d26362d309159f83e10430e20ec8d40a66c",
     "runner_revision": "91420d26362d309159f83e10430e20ec8d40a66c",
     "development_only": true
