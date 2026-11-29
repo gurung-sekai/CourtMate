@@ -1,4 +1,4 @@
-"""Shared recognition of explicit booking commands."""
+"""Recognise booking requests."""
 
 # AI-assisted robustness refinements; see README and the report AI statement.
 

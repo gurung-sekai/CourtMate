@@ -1,5 +1,5 @@
 
-"""Validate sports court bookings against configurable policies."""
+"""Check bookings against the centre's rules."""
 
 import re
 from dataclasses import dataclass
@@ -12,7 +12,7 @@ from engine.booking_nlg import readable_time
 
 @dataclass(frozen=True)
 class BookingPolicy:
-    """Define configurable sports centre policies."""
+    """Store the sports centre's booking rules."""
 
     allowed_sports: frozenset[str]
     max_advance_days: int = 14
@@ -29,7 +29,7 @@ DEFAULT_BOOKING_POLICY = BookingPolicy(
 
 @dataclass(frozen=True)
 class ValidationIssue:
-    """Describe why a booking detail is unacceptable."""
+    """Explain why a booking detail is invalid."""
 
     field: str
     code: str
@@ -48,7 +48,7 @@ def validate_booking(
     *,
     policy: BookingPolicy
 ) -> tuple[ValidationIssue, ...]:
-    """Return any validation problems found in the booking."""
+    """Store any booking validation errors."""
 
     issues: list[ValidationIssue] = []
 
@@ -92,7 +92,7 @@ def validate_date(
     today: date,
     policy: BookingPolicy
 ) -> tuple[ValidationIssue, ...]:
-    """Validate a date using the centre's booking policy."""
+    """Check whether the date is allowed."""
 
     # 1. Check whether a date was supplied.
     if value is None or value == "":
@@ -158,7 +158,7 @@ def validate_start_time(
     now: datetime,
     policy: BookingPolicy
 ) -> tuple[ValidationIssue, ...]:
-    """Validate a booking start time against centre policies."""
+    """Check whether the start time is allowed."""
 
     # 1. Check whether a start time was supplied.
     if value is None or value == "":
@@ -237,7 +237,7 @@ def validate_duration(
     start_time: str | int | None,
     policy: BookingPolicy,
 ) -> tuple[ValidationIssue, ...]:
-    """Validate an allowed duration and the resulting closing time."""
+    """Check the duration and closing time."""
     if value is None or value == "":
         return (ValidationIssue("duration", "missing_duration",
                                 "How long would you like to book for?"),)
@@ -277,10 +277,9 @@ def validate_complete_booking(
     policy: BookingPolicy,
     now: datetime,
 ) -> tuple[ValidationIssue, ...]:
-    """Validate all booking fields before a reservation can be stored.
+    """Check every booking detail before saving a reservation.
 
-    This reuses the field checks used during conversation, but does not trust
-    that a caller has already collected or validated the draft.
+    Do not assume earlier dialogue checks were completed.
     """
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")

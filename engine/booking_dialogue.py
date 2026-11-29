@@ -1,8 +1,4 @@
-"""Collect booking details without committing a reservation.
-
-This module owns slot filling and draft-state transitions. It intentionally has
-no access to a database or booking service.
-"""
+"""Collect booking details and update drafts without reserving courts."""
 
 import re
 from dataclasses import dataclass
@@ -31,7 +27,7 @@ BOOKING_POLICY = DEFAULT_BOOKING_POLICY
 
 @dataclass(frozen=True)
 class BookingUpdate:
-    """The state transition and user-facing explanation for a draft."""
+    """Store the draft update and its response."""
 
     response: str
     action: str
@@ -50,7 +46,7 @@ def period_prompt(period: str) -> str:
 
 
 def pending_prompt(question: PendingQuestion, period: str | None = None) -> str:
-    """Describe a slot or draft question to the user."""
+    """Describe the question waiting for an answer."""
     if question.kind == "slot":
         assert isinstance(question.expected, str)
         if question.expected == "start_time" and period:
@@ -67,7 +63,7 @@ def pending_prompt(question: PendingQuestion, period: str | None = None) -> str:
 def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionResult, text: str, *,
                  now: datetime, correcting: bool, spoken_period: str | None,
                  rejected_past: bool) -> None:
-    """Merge extracted slot values without committing an ambiguous correction."""
+    """Update slots without guessing unclear corrections."""
     # Fill duration before time so duration may disambiguate "at 9".
     for slot in ("sport", "date", "duration", "start_time"):
         matches = [entity for entity in result.entities if entity.slot == slot]
@@ -116,7 +112,7 @@ def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionR
 
 
 def _validate_slots(frame: BookingFrame, now: datetime) -> str:
-    """Clear invalid slot values and return the first actionable policy explanation."""
+    """Clear invalid details and explain the first problem."""
     # Enforce basic booking rules before presenting a draft for confirmation.
     # The booking service checks these rules and court availability again on 'yes'.
     policy = BOOKING_POLICY
@@ -164,7 +160,7 @@ def collect_details(
     initial: bool = False,
     force_correction: bool = False,
 ) -> BookingUpdate:
-    """Merge one utterance into a booking frame, retaining ambiguities."""
+    """Add booking details while keeping unclear values unresolved."""
     # 1. Initialise or reuse the draft before extracting booking details.
     frame = session.frame
     if frame is None:

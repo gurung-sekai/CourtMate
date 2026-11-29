@@ -1,4 +1,4 @@
-"""Recognise instructions and questions about cancelling bookings."""
+"""Recognise cancellation requests and questions."""
 
 import re
 
@@ -17,7 +17,7 @@ CANCELLATION_NEGATION = re.compile(
 
 
 def cancellation_kind(message: str) -> str | None:
-    """Distinguish a cancellation request from a question or negation."""
+    """Distinguish cancellation requests from questions and negation."""
     if not CANCELLATION_REFERENCE.search(message):
         return None
     if CANCELLATION_NEGATION.search(message):

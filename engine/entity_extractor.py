@@ -1,4 +1,4 @@
-"""Extract booking details while preserving the original text spans."""
+"""Extract booking details and keep their positions in the text."""
 
 import re
 from dataclasses import dataclass, replace
@@ -15,7 +15,7 @@ SlotValue = str | int
 
 @dataclass(frozen=True)
 class EntityMatch:
-    """One recognised piece of information and its location in the message."""
+    """Store one recognised detail and its text position."""
 
     slot: SlotName
     text: str
@@ -28,14 +28,14 @@ class EntityMatch:
 
 @dataclass(frozen=True)
 class ExtractionResult:
-    """Entities recognised in one user message."""
+    """Store details found in a message."""
 
     entities: tuple[EntityMatch, ...] = ()
     unparsed: tuple[str, ...] = ()
 
     @property
     def values(self) -> dict[str, SlotValue]:
-        """Return only unambiguous values, not unsupported or invalid ones."""
+        """Return only clear, valid values."""
         return {
             entity.slot: entity.value
             for entity in self.entities
@@ -54,7 +54,7 @@ SUPPORTED_SPORTS = {"badminton", "tennis"}
 
 
 def extract_sports(text: str) -> tuple[EntityMatch, ...]:
-    """Recognise supported and unsupported sports without substring matches."""
+    """Recognise sports, including unsupported ones, by whole words."""
     matches = list(SPORT_PATTERN.finditer(text))
     # Negated alternatives and repeated mentions are not conflicting sports.
     positive = [
@@ -138,7 +138,7 @@ MONTHS = {
 
 
 def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
-    """Normalise dates to ISO strings using the provided local clock."""
+    """Convert dates to ISO format using the local clock."""
     entities = []
     now = to_uk_time(now)
 
@@ -272,7 +272,7 @@ PERIOD_HOURS = {
 
 
 def time_period(text: str) -> str | None:
-    """Return a single non-negated period, or None for competing periods."""
+    """Return one clear time period, or None if periods conflict."""
     periods = {
         match.group().casefold()
         for match in VAGUE_TIME_PATTERN.finditer(text)
@@ -313,14 +313,14 @@ TIME_PATTERN = re.compile(
 
 
 def format_time(hour: int, minute: int) -> str:
-    """Return canonical 24-hour HH:MM time."""
+    """Format time as HH:MM."""
     return f"{hour:02d}:{minute:02d}"
 
 
 def extract_times(
     text: str, *, expected_time: bool = False, period_hint: str | None = None,
 ) -> tuple[EntityMatch, ...]:
-    """Extract times, using a known period only to constrain ambiguous hours."""
+    """Extract times and use the known period to resolve unclear hours."""
     entities = []
     # 1. Derive a period constraint without inventing an exact time.
     explicit_period = time_period(text)
@@ -611,7 +611,7 @@ COMPOUND_DURATION_PATTERN = re.compile(
 
 
 def parse_duration_amount(text: str) -> int:
-    """Convert a number or a supported number word to an integer."""
+    """Convert a number or number word to an integer."""
     text = text.casefold()
     # Cap huge input before converting; any such duration fails policy validation.
     if text.isdecimal():
@@ -621,13 +621,13 @@ def parse_duration_amount(text: str) -> int:
 
 
 def _overlaps(match: re.Match[str], entities: list[EntityMatch]) -> bool:
-    """Check whether a match intersects an already recognised entity span."""
+    """Check whether a match overlaps an earlier detail."""
     return any(match.start() < entity.span[1] and entity.span[0] < match.end()
                for entity in entities)
 
 
 def extract_durations(text: str) -> tuple[EntityMatch, ...]:
-    """Extract durations in minutes without double-counting text spans."""
+    """Extract durations in minutes without counting the same text twice."""
     entities = []
 
     # 1. Preserve ambiguous ranges and incomplete expressions first.
@@ -731,7 +731,7 @@ def extract_entities(
     text: str, *, now: datetime, expected_time: bool = False,
     period_hint: str | None = None,
 ) -> ExtractionResult:
-    """Combine independent entity extractors, retaining source positions."""
+    """Combine extracted details and their text positions."""
     if not isinstance(text, str):
         raise TypeError("Input must be a string.")
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:

@@ -1,4 +1,4 @@
-"""Represent the meaning identified in a user message."""
+"""Store the meaning of a user message."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -17,7 +17,7 @@ InterpretationKind = Literal[
 
 @dataclass(frozen=True)
 class Interpretation:
-    """Store information extracted from a user message."""
+    """Store details recognised in a message."""
 
     text: str
     kind: InterpretationKind
@@ -35,7 +35,7 @@ class Interpretation:
         text: str,
         result: IntentResult
     ) -> "Interpretation":
-        """Convert an intent prediction, keeping its example metadata."""
+        """Convert a prediction and keep its matched example."""
         kinds: dict[str, InterpretationKind] = {
             "matched": "intent",
             "ambiguous": "ambiguous",

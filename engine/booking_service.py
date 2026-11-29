@@ -1,8 +1,7 @@
-"""Simple in-memory court allocation, separate from chatbot dialogue.
+"""Manage court reservations in memory.
 
-Uses ordinary Python lists and conditionals. Booking records last only as
-long as this BookingService instance exists; this is not persistent storage.
-The dialogue manager calls create_booking only after an explicit confirmation.
+Bookings are not saved permanently. The dialogue manager calls create_booking
+only after explicit user confirmation.
 """
 
 from collections.abc import Callable
@@ -28,7 +27,7 @@ COURTS_BY_SPORT = {
 
 @dataclass(frozen=True)
 class BookingRecord:
-    """A snapshot of one successful reservation."""
+    """Store one confirmed reservation."""
 
     booking_id: str
     owner: str
@@ -41,7 +40,7 @@ class BookingRecord:
 
 @dataclass(frozen=True)
 class BookingResult:
-    """An outcome and an explanation the chatbot can present to the user."""
+    """Store a booking result and its explanation."""
 
     status: str
     message: str
@@ -54,7 +53,7 @@ class BookingResult:
 
 
 def _minutes(clock_time: str) -> int:
-    """Convert an already validated HH:MM value into minutes since midnight."""
+    """Convert a valid HH:MM time to minutes since midnight."""
     hour, minute = map(int, clock_time.split(":"))
     return hour * 60 + minute
 
@@ -65,14 +64,14 @@ def _overlap(
     second_start: str,
     second_duration: int,
 ) -> bool:
-    """Intervals overlap only when they share time, not when they touch."""
+    """Check whether two time slots overlap, excluding touching endpoints."""
     first = _minutes(first_start)
     second = _minutes(second_start)
     return first < second + second_duration and second < first + first_duration
 
 
 class BookingService:
-    """Check bookings and assign the first available court deterministically."""
+    """Check bookings and assign the first free court."""
 
     def __init__(
         self,
@@ -86,10 +85,9 @@ class BookingService:
         self._next_id = 1
 
     def list_bookings(self, owner: str) -> tuple[BookingRecord, ...]:
-        """Read only the records associated with the supplied session name.
+        """List bookings for a name.
 
-        This prototype does not authenticate owners. Do not use it for a
-        real-world booking service without proper identity checks.
+        This prototype does not verify identity and is not suitable for real bookings.
         """
         if not isinstance(owner, str) or not owner.strip():
             return ()
@@ -100,7 +98,7 @@ class BookingService:
         )
 
     def bookings_by_reference(self, references: list[str]) -> tuple[BookingRecord, ...]:
-        """Return snapshots of reservations created by the current dialogue session."""
+        """List bookings made during the current session."""
         allowed = set(references)
         return tuple(booking for booking in self._bookings if booking.booking_id in allowed)
 
@@ -122,10 +120,9 @@ class BookingService:
         *,
         owner: str | None = None,
     ) -> tuple[str, ...]:
-        """Return available court IDs for valid details (never reserve them).
+        """Find free courts without reserving them.
 
-        When an owner is supplied, overlapping bookings belonging to that
-        owner also make the requested interval unavailable.
+        Also check for overlapping bookings if an owner is supplied.
         """
         frame = BookingFrame(slots={
             "sport": sport,
@@ -166,7 +163,7 @@ class BookingService:
         owner: str | None = None,
         limit: int = 3,
     ) -> tuple[str, ...]:
-        """Find nearby free start times on the same date without booking them."""
+        """Suggest nearby free times on the same date."""
         frame = BookingFrame(slots={
             "sport": sport, "date": day,
             "start_time": start_time, "duration": duration,
@@ -210,10 +207,9 @@ class BookingService:
         return tuple(nearby[:limit])
 
     def create_booking(self, owner: str, frame: BookingFrame) -> BookingResult:
-        """Revalidate and reserve exactly one court, or make no changes.
+        """Check the details again and reserve one court, or change nothing.
 
-        This single-process prototype performs checks and insertion within
-        one call. It is not designed for simultaneous multi-user access.
+        This single-process prototype does not support simultaneous users.
         """
         if not isinstance(owner, str) or not owner.strip():
             return BookingResult(

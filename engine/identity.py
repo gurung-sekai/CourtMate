@@ -1,4 +1,4 @@
-"""Recognise and validate a user's name."""
+"""Recognise and check user names."""
 
 # AI-assisted robustness refinements; see README and the report AI statement.
 
@@ -51,13 +51,13 @@ INVALID_NAME_WORDS = {
 
 
 def _format_name(candidate: str) -> str:
-    """Preserve user-supplied capitalisation; tidy an all-lowercase name."""
+    """Keep existing capitals; tidy all-lowercase names."""
     return candidate if any(letter.isupper() for letter in candidate) else candidate.title()
 
 
 def extract_name(message: str, *, awaiting_name: bool = False,
                  known_name: str | None = None) -> str | None:
-    """Recognise a name without confusing it with a command."""
+    """Recognise names without mistaking commands for names."""
     clean = message.strip()
     match = NAME_PATTERN.fullmatch(clean)
     implicit_intro = False
@@ -104,7 +104,7 @@ BARE_NAME_PATTERN = re.compile(
 
 
 def bare_name(message: str) -> str | None:
-    """Recognise a short name-shaped reply; the manager must check context/intent."""
+    """Find a possible short name; the dialogue manager checks context."""
     clean = message.strip().rstrip(".!")
     if not BARE_NAME_PATTERN.fullmatch(clean) or clean.casefold() in NON_NAME_REPLIES:
         return None

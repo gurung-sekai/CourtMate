@@ -1,4 +1,4 @@
-"""Recognise user intentions using TF-IDF similarity."""
+"""Recognise intents using TF-IDF similarity."""
 
 import json
 from collections.abc import Sequence
@@ -10,7 +10,7 @@ from engine.vectoriser import TfidfVectoriser
 
 @dataclass(frozen=True)
 class IntentResult:
-    """Store the result of an intent prediction."""
+    """Store an intent prediction."""
     intent: str | None
     score: float
     status: str
@@ -20,7 +20,7 @@ class IntentResult:
 
 
 class IntentMatcher:
-    """Match user messages to known intents."""
+    """Match messages to known intents."""
 
     def __init__(
         self,
@@ -29,7 +29,7 @@ class IntentMatcher:
         margin: float = 0.05,
         background_questions: Sequence[str] = ()
     ) -> None:
-        """Load examples and learn TF-IDF with optional background questions."""
+        """Load examples and calculate TF-IDF with optional background questions."""
         with open(intents_path, "r", encoding="utf-8") as file:
             data = json.load(file)
 
@@ -71,7 +71,7 @@ class IntentMatcher:
         }
 
     def predict(self, text: str) -> IntentResult:
-        """Predict the intent of a user message."""
+        """Predict the user's intent."""
         if not isinstance(text, str):
             raise TypeError("The user message must be a string.")
         if not text.strip():

@@ -1,5 +1,5 @@
 
-"""Creates the intent matcher using CourtMate's shared configuration."""
+"""Create the shared intent matcher."""
 
 from pathlib import Path
 
@@ -11,7 +11,7 @@ def build_matcher(
     project_root: str | Path,
     qa_retriever: QARetriever
 ) -> IntentMatcher:
-    """Build an intent matcher using the QA background corpus."""
+    """Build the matcher using QA questions as background data."""
 
     intents_file = Path(project_root) / "domain" / "intents.json"
 

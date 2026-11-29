@@ -1,1 +1,1 @@
-"""CourtMate's NLP and dialogue components."""
+"""CourtMate's language and dialogue components."""

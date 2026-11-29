@@ -1,5 +1,5 @@
 
-"""Record CourtMate conversations as structured JSONL data."""
+"""Save conversations as JSONL records."""
 
 import json
 import re
@@ -13,7 +13,7 @@ from engine.session import SessionState
 
 
 class ConversationLogger:
-    """Save one structured record for each conversation turn."""
+    """Save one record for each conversation turn."""
 
     def __init__(
         self,
@@ -21,7 +21,7 @@ class ConversationLogger:
         clock: Callable[[], datetime] | None = None,
         *, participant_id: str | None = None
     ) -> None:
-        """Set the log location and optional clock."""
+        """Set the log path and optional clock."""
 
         self.log_path = Path(log_path)
         if participant_id is not None and not re.fullmatch(r"[A-Za-z0-9]{6,10}", participant_id):
@@ -37,7 +37,7 @@ class ConversationLogger:
         turn: DialogueTurn,
         session: SessionState
     ) -> None:
-        """Append a conversation turn to the JSONL file."""
+        """Append a conversation turn to the log."""
 
         timestamp = self.clock()
 

@@ -1,4 +1,4 @@
-"""Realise stored dates, times and durations in readable Lab 3 booking templates."""
+"""Format booking details using Lab 3 templates."""
 
 from datetime import date
 
@@ -7,13 +7,13 @@ SPORT_PROMPT = "Which sport would you like: badminton or tennis?"
 
 
 def readable_date(value: str) -> str:
-    """Show a stored ISO date as a weekday and calendar date."""
+    """Format a stored date for display."""
     day = date.fromisoformat(value)
     return f"{day.strftime('%a')} {day.day} {day.strftime('%b %Y')}"
 
 
 def readable_time(value: str) -> str:
-    """Show stored 24-hour time in familiar 12-hour notation."""
+    """Convert 24-hour time to readable 12-hour time."""
     hour, minute = map(int, value.split(":"))
     clock_hour = hour % 12 or 12
     suffix = "am" if hour < 12 else "pm"
@@ -21,7 +21,7 @@ def readable_time(value: str) -> str:
 
 
 def readable_duration(minutes: int) -> str:
-    """Choose the singular or plural wording for whole-hour sessions."""
+    """Choose the correct wording for the booking length."""
     if minutes % 60 == 0:
         hours = minutes // 60
         return f"{hours} hour" if hours == 1 else f"{hours} hours"
@@ -29,7 +29,7 @@ def readable_duration(minutes: int) -> str:
 
 
 def booking_summary(slots: dict[str, str | int | None]) -> str:
-    """Put the four known booking facts into one concise sentence."""
+    """Summarise the four booking details."""
     return (
         f"{slots['sport']} on {readable_date(slots['date'])} "
         f"at {readable_time(slots['start_time'])} "
@@ -38,7 +38,7 @@ def booking_summary(slots: dict[str, str | int | None]) -> str:
 
 
 def understood_details(slots: dict[str, str | int | None]) -> str:
-    """Echo only valid details already collected, without guessing."""
+    """Show only valid details already collected."""
     facts = []
     if isinstance(slots["sport"], str):
         facts.append(slots["sport"])
