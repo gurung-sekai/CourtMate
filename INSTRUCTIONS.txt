@@ -1,6 +1,5 @@
-CourtMate - Execution Instructions
+CourtMate - Running Instructions
 
-Requires Python 3.10 or later.
 Open a terminal in the folder containing main.py.
 
 1. Run the chatbot
