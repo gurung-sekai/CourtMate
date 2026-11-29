@@ -1,5 +1,5 @@
 
-"""Tests for CourtMate's booking validation rules."""
+"""Test booking validation."""
 
 import unittest
 
@@ -51,7 +51,7 @@ class TestBookingValidator(unittest.TestCase):
         self.assertEqual(issues[0].field, "sport")
 
     def test_sport_error_uses_policy_configuration(self):
-        """Error messages must not assume badminton and tennis are universal."""
+        """Use the configured sports in error messages."""
         policy = BookingPolicy(allowed_sports=frozenset({"squash"}))
         frame = BookingFrame()
         frame.slots["sport"] = "tennis"

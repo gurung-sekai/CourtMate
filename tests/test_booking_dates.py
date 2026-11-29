@@ -1,5 +1,5 @@
 
-"""Test CourtMate's date validation rules."""
+"""Test booking date rules."""
 
 import unittest
 from datetime import date, datetime, timedelta, timezone
@@ -62,7 +62,7 @@ class TestBookingDates(unittest.TestCase):
 
 
 class TestWeekdayExtraction(unittest.TestCase):
-    """Cover every reference and requested weekday, including relative idioms."""
+    """Test all weekdays and relative date phrases."""
 
     def test_all_reference_and_target_weekdays(self):
         monday = date(2026, 11, 16)

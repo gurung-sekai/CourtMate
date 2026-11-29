@@ -1,5 +1,5 @@
 
-"""Tests for CourtMate's booking start-time validation."""
+"""Test booking start-time rules."""
 
 import unittest
 from datetime import date, datetime, timezone
@@ -101,7 +101,7 @@ class TestBookingTimes(unittest.TestCase):
         )
 
     def test_clock_converts_utc_to_local_time(self):
-        """A UTC clock must be converted before comparing UK same-day times."""
+        """Convert UTC to UK time before checking today's bookings."""
         from datetime import time
 
         # November: 15:00 UTC is 15:00 in the UK.
@@ -125,7 +125,7 @@ class TestBookingTimes(unittest.TestCase):
         self.assertEqual(issues[0].code, "past_start_time")
 
     def test_clock_must_be_timezone_aware(self):
-        """Reject naive datetimes instead of silently assuming a zone."""
+        """Reject datetimes without a timezone."""
         with self.assertRaises(ValueError):
             validate_start_time(
                 "18:00", booking_date=date(2026, 11, 17),

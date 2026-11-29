@@ -1,5 +1,5 @@
 
-"""Tests for CourtMate's structured conversation logger."""
+"""Test conversation logging."""
 
 import json
 import tempfile
@@ -19,10 +19,10 @@ from main import main
 
 
 class TestConversationLogger(unittest.TestCase):
-    """Verify the logger writes consistent JSONL records."""
+    """Check JSONL records."""
 
     def setUp(self):
-        """Create an isolated temporary log location."""
+        """Create a temporary log."""
 
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
@@ -58,7 +58,7 @@ class TestConversationLogger(unittest.TestCase):
             return [json.loads(line) for line in file]
 
     def test_log_record_fields(self):
-        """Write the required fields with a consistent timestamp."""
+        """Check required fields and timestamps."""
 
         self.logger.log(self.turn, SessionState())
 

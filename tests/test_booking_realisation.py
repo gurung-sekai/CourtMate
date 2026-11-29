@@ -1,4 +1,4 @@
-"""Check rule-based booking realisation and implicit confirmation."""
+"""Test booking summaries and implicit confirmation."""
 
 import unittest
 from datetime import datetime, timezone

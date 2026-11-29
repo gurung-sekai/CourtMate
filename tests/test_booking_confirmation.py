@@ -1,8 +1,4 @@
-"""Phase 4.4C regression tests for explicit booking confirmation.
-
-Tests use a fixed clock and an in-memory booking service so that no
-real-world reservations or external systems are touched.
-"""
+"""Test explicit booking confirmation using a fixed clock and in-memory courts."""
 
 import unittest
 from datetime import datetime, timezone

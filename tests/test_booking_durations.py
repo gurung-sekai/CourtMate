@@ -1,4 +1,4 @@
-"""Duration policy and closing-time safety tests."""
+"""Test booking length and closing-time rules."""
 import unittest
 from engine.booking_validator import BookingPolicy, validate_duration
 

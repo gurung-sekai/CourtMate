@@ -1,4 +1,4 @@
-"""Regression tests for CourtMate's conversation architecture."""
+"""Test conversation routing and session safety."""
 
 import unittest
 from contextlib import redirect_stdout
@@ -14,11 +14,11 @@ from main import main
 
 
 class TestArchitectureRegressions(unittest.TestCase):
-    """Protect important conversation behaviours."""
+    """Check core conversation behaviour."""
 
     @classmethod
     def setUpClass(cls):
-        """Use the same NLP configuration as the live chatbot."""
+        """Use the chatbot's NLP setup."""
 
         root = Path(__file__).resolve().parents[1]
 
@@ -34,7 +34,7 @@ class TestArchitectureRegressions(unittest.TestCase):
         self.manager = DialogueManager(self.matcher, self.qa)
 
     def test_explicit_exit_phrases(self):
-        """Supported farewell commands must terminate the session."""
+        """End the session on explicit farewells."""
 
         phrases = [
             "exit",
@@ -56,7 +56,7 @@ class TestArchitectureRegressions(unittest.TestCase):
                 self.assertEqual(turn.action, "exit")
 
     def test_non_exit_messages(self):
-        """Similar wording must not accidentally end the session."""
+        """Keep the session open on unclear farewells."""
 
         phrases = [
             "later",
@@ -72,7 +72,7 @@ class TestArchitectureRegressions(unittest.TestCase):
                 self.assertFalse(turn.should_exit)
 
     def test_independent_sessions(self):
-        """Different conversations must not share identity details."""
+        """Keep names separate between sessions."""
 
         first = DialogueManager(self.matcher, self.qa)
         second = DialogueManager(self.matcher, self.qa)
@@ -90,7 +90,7 @@ class TestArchitectureRegressions(unittest.TestCase):
         )
 
     def test_logging_disabled_by_default(self):
-        """Normal CLI sessions must not record conversation data."""
+        """Keep logging off by default."""
 
         with patch(
             "builtins.input",

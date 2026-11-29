@@ -1,4 +1,4 @@
-"""Acceptance regressions for booking safety and conversational design."""
+"""Test booking safety and conversation design."""
 
 import unittest
 from datetime import datetime, timezone

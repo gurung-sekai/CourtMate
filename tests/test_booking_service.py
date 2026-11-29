@@ -1,4 +1,4 @@
-"""Phase 4.4B: in-memory booking service and safety checks."""
+"""Test court allocation and booking safety."""
 
 import unittest
 from pathlib import Path

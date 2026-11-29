@@ -1,4 +1,4 @@
-"""Test contextual booking draft collection without saving transactions."""
+"""Test booking drafts without reserving courts."""
 
 import unittest
 from datetime import datetime

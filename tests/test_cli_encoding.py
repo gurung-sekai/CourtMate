@@ -1,4 +1,4 @@
-"""Exercise the real CLI with a legacy Windows output encoding."""
+"""Test the CLI with legacy Windows encoding."""
 
 import os
 from pathlib import Path
@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestCLIEncoding(unittest.TestCase):
-    """Unicode knowledge answers must not crash redirected stdout."""
+    """Ensure Unicode answers do not crash output."""
 
     def test_legacy_stdout_encoding(self):
         env = dict(os.environ, PYTHONIOENCODING="cp1252:strict")

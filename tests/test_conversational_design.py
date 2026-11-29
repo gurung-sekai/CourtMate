@@ -1,4 +1,4 @@
-"""Representative tests of six taught conversational-design principles."""
+"""Test the six conversational design principles."""
 
 import unittest
 from datetime import datetime, timezone
