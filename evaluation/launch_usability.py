@@ -20,18 +20,21 @@ from engine.conversation_logger import ConversationLogger
 
 def prepare(task, clock):
     """Create a fresh inventory, with a guaranteed conflict only for task 2."""
+    # Use a new inventory for each task; task 2 deliberately creates a conflict.
     service = BookingService(clock=clock)
     if task == 2:
         day = (to_uk_time(clock()).date() + timedelta(days=1)).isoformat()
         courts = COURTS_BY_SPORT['tennis']
         if not courts:
             raise RuntimeError('No tennis courts configured.')
+        # Occupy each tennis court with a distinct fictional owner.
         for i in range(len(courts)):
             frame = BookingFrame(slots={'sport': 'tennis', 'date': day,
                                        'start_time': '19:00', 'duration': 60})
             result = service.create_booking(f'FixtureOwner{i+1}', frame)
             if not result.success:
                 raise RuntimeError(f'Conflict setup failed: {result.message}')
+        # Verify the conflict and that participants have alternative times.
         if service.find_available('tennis', day, '19:00', 60):
             raise RuntimeError('Conflict setup failed: a court remains free.')
         if not service.suggest_alternative_times('tennis', day, '19:00', 60):
@@ -53,6 +56,7 @@ def main():
         parser.error('--participant-id requires --log')
     if args.participant_id and not re.fullmatch(r'[A-Za-z0-9]{6,10}', args.participant_id):
         parser.error('Use a non-identifying code of 6-10 letters/digits')
+    # Freeze the reference clock at launch so dates remain consistent.
     now = datetime.now(timezone.utc)
     clock = lambda: to_uk_time(now)
     service = prepare(args.task, clock)
@@ -63,6 +67,7 @@ def main():
     matcher = build_matcher(ROOT, qa)
     bot = DialogueManager(matcher, qa, clock=clock, booking_service=service)
     bot.session.awaiting_name = True
+    # Save conversations only when logging is explicitly enabled.
     logger = None
     if args.log:
         path = ROOT / 'evaluation' / 'private' / f'{args.participant_id}_task{args.task}.jsonl'

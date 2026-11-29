@@ -1,5 +1,7 @@
 """Shared recognition of explicit booking commands."""
 
+# AI-assisted robustness refinements; see README and the report AI statement.
+
 import re
 
 # Anchored affirmative request prefixes, not arbitrary mentions of booking.

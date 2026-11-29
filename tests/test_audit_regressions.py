@@ -6,6 +6,7 @@ from pathlib import Path
 
 from engine.booking_service import BookingService
 from engine.dialogue_manager import DialogueManager
+from engine.entity_extractor import extract_times, extract_durations
 from engine.matcher_factory import build_matcher
 from engine.qa_retriever import QARetriever
 
@@ -142,6 +143,70 @@ class PeriodTimeTests(unittest.TestCase):
             ["my name is Sam", "book tennis tomorrow at 5 in the afternoon for an hour"]
         )
         self.assertEqual(bot.session.frame.slots["start_time"], "17:00")
+
+
+class ModalAndRangeTests(unittest.TestCase):
+    """AI-assisted tests for the final audit's correction and range defects."""
+
+    def test_modal_time_corrections(self):
+        for message, expected in (
+            ("can I start at 6 instead", "18:00"),
+            ("would 7pm work?", "19:00"),
+            ("could it be at 7pm?", "19:00"),
+        ):
+            with self.subTest(message=message):
+                bot, turn = converse(DRAFT + [message])
+                self.assertEqual(bot.session.frame.slots["start_time"], expected)
+                self.assertEqual(turn.action, "fill_slot")
+                self.assertFalse(bot.booking_service.list_bookings("Sam"))
+
+    def test_modal_date_correction(self):
+        bot, _ = converse(DRAFT + ["can we do friday instead"])
+        self.assertEqual(bot.session.frame.slots["date"], "2026-12-04")
+        self.assertEqual(bot.session.frame.slots["start_time"], "17:00")
+        self.assertFalse(bot.booking_service.list_bookings("Sam"))
+
+    def test_modal_duration_correction(self):
+        bot, _ = converse(DRAFT + ["can it be 2 hours?"])
+        self.assertEqual(bot.session.frame.slots["duration"], 120)
+        self.assertEqual(bot.session.frame.slots["start_time"], "17:00")
+        self.assertFalse(bot.booking_service.list_bookings("Sam"))
+
+    def test_clock_ranges_and_bounds_are_ambiguous(self):
+        for message in (
+            "6 to 7pm", "between 6 and 7pm", "before 7pm",
+            "after 7pm", "6pm to 7pm", "between 18:00 and 19:00",
+            "from 6 to 8pm", "6-7pm",
+        ):
+            with self.subTest(message=message):
+                matches = extract_times(message)
+                self.assertEqual(len(matches), 1)
+                self.assertEqual(matches[0].status, "ambiguous")
+                self.assertIsNone(matches[0].value)
+
+    def test_duration_range_is_not_a_clock_range(self):
+        self.assertFalse(extract_times("1 to 2 hours"))
+        self.assertTrue(extract_durations("1 to 2 hours"))
+
+    def test_range_correction_requires_new_start_time(self):
+        for message in ("between 6 and 7pm", "before 7pm", "could it be at 6 to 7pm?"):
+            with self.subTest(message=message):
+                bot, _ = converse(DRAFT + [message])
+                self.assertIsNone(bot.session.frame.slots["start_time"])
+                self.assertEqual(bot.session.pending_question.expected, "start_time")
+                bot.process("yes")
+                self.assertFalse(bot.booking_service.list_bookings("Sam"))
+
+    def test_range_during_initial_booking_requires_exact_time(self):
+        bot, _ = converse([
+            "my name is Sam", "book tennis tomorrow between 6 and 7pm for an hour",
+        ])
+        self.assertIsNone(bot.session.frame.slots["start_time"])
+        self.assertEqual(bot.session.pending_question.expected, "start_time")
+        bot.process("6pm")
+        self.assertFalse(bot.booking_service.list_bookings("Sam"))
+        bot.process("yes")
+        self.assertEqual(bot.booking_service.list_bookings("Sam")[0].start_time, "18:00")
 
 
 if __name__ == "__main__":

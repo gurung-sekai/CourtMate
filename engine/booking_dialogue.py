@@ -162,6 +162,7 @@ def collect_details(
     *,
     now: datetime,
     initial: bool = False,
+    force_correction: bool = False,
 ) -> BookingUpdate:
     """Merge one utterance into a booking frame, retaining ambiguities."""
     # 1. Initialise or reuse the draft before extracting booking details.
@@ -193,7 +194,8 @@ def collect_details(
     ) is not None
     # In the confirmation stage, a newly offered value is a correction even
     # without "make it". An ambiguous correction must clear the old slot.
-    correcting = explicit_correction or (
+    # The dialogue manager can recognise a question-shaped correction too.
+    correcting = force_correction or explicit_correction or (
         session.phase == DialoguePhase.AWAITING_CONFIRMATION
         and bool(result.entities)
         and not text.rstrip().endswith("?")

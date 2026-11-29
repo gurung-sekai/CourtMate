@@ -1,0 +1,107 @@
+{
+  "provenance": {
+    "source": "JSON metric summaries printed by GitHub Actions; not full artifact traces",
+    "workflow_run": "https://github.com/gurung-sekai/CourtMate/actions/runs/46303028025",
+    "artifact": "https://github.com/gurung-sekai/CourtMate/actions/runs/46303028025/artifacts/15326299498",
+    "evaluated_revision": "91420d26362d309159f83e10430e20ec8d40a66c",
+    "runner_revision": "91420d26362d309159f83e10430e20ec8d40a66c",
+    "development_only": true
+  },
+  "scenarios": {
+    "overall": {
+      "attempts": 36,
+      "correct_reservations": 36,
+      "full_scenario_success": 36,
+      "total_turns": 211,
+      "median_turns": 5.5,
+      "scripted_repairs": 55
+    },
+    "tasks": {
+      "1": {
+        "attempts": 12,
+        "correct_reservations": 12,
+        "full_scenario_success": 12,
+        "total_turns": 53,
+        "median_turns": 5,
+        "scripted_repairs": 17
+      },
+      "2": {
+        "attempts": 12,
+        "correct_reservations": 12,
+        "full_scenario_success": 12,
+        "total_turns": 78,
+        "median_turns": 7,
+        "scripted_repairs": 18
+      },
+      "3": {
+        "attempts": 12,
+        "correct_reservations": 12,
+        "full_scenario_success": 12,
+        "total_turns": 80,
+        "median_turns": 7,
+        "scripted_repairs": 20
+      }
+    },
+    "failed_reservations": [],
+    "failed_full_scenarios": []
+  },
+  "routing": {
+    "isolated_10": {
+      "n": 60,
+      "correct": 27,
+      "accuracy": 0.45,
+      "macro_f1": 0.5219047619047619
+    },
+    "deployed_10": {
+      "n": 60,
+      "correct": 32,
+      "accuracy": 0.5333333333333333,
+      "macro_f1": 0.6020912420912421
+    },
+    "deployed_12": {
+      "n": 76,
+      "correct": 39,
+      "accuracy": 0.5131578947368421,
+      "macro_f1": 0.549062049062049
+    },
+    "oos_correct": 4,
+    "oos_false_accept": 4
+  },
+  "entities_qa": {
+    "entity": {
+      "n": 168,
+      "correct": 161,
+      "silent_wrong_resolutions": 0
+    },
+    "per_slot": {
+      "sport": {
+        "n": 42,
+        "correct": 42,
+        "silent_wrong_resolutions": 0
+      },
+      "date": {
+        "n": 42,
+        "correct": 42,
+        "silent_wrong_resolutions": 0
+      },
+      "start_time": {
+        "n": 42,
+        "correct": 35,
+        "silent_wrong_resolutions": 0
+      },
+      "duration": {
+        "n": 42,
+        "correct": 42,
+        "silent_wrong_resolutions": 0
+      }
+    },
+    "qa_direct": {
+      "no_retrieval": 5,
+      "exact_question": 3
+    },
+    "qa_deployed": {
+      "not_routed_to_qa": 5,
+      "exact_question": 3
+    }
+  }
+}
