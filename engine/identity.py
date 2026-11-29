@@ -27,6 +27,7 @@ INVALID_INTRO_NAME_WORDS = {
     "tired", "hungry", "sad", "happy", "busy", "sick", "sorry",
     "here", "ready", "free", "late", "early", "bored", "well",
     "going", "trying", "looking", "thinking", "booking",
+    "done", "finished", "leaving", "off", "out", "in", "all",
 }
 
 # Reject common commands and negations mistaken for names.

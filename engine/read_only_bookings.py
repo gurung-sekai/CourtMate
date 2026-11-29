@@ -34,12 +34,17 @@ def view_bookings(session: SessionState, service: BookingService) -> str:
     )
 
 
-def select_time_option(command: str) -> int | None:
-    """Resolve a numbered or ordinal reply to an offered time, without guessing."""
+def select_time_option(command: str, count: int = 3) -> int | None:
+    """Resolve numbered or ordinal replies to an offered time."""
     number = re.fullmatch(r"(?:option\s+)?([1-9])", command)
     if number:
         return int(number.group(1)) - 1
-    return {"first": 0, "second": 1, "third": 2}.get(command)
+    ordinal = re.fullmatch(
+        r"(?:the\s+)?(first|second|third|last)(?:\s+(?:one|option))?", command
+    )
+    if ordinal is None:
+        return None
+    return {"first": 0, "second": 1, "third": 2}.get(ordinal.group(1), count - 1)
 
 
 def availability_update(session: SessionState, service: BookingService,

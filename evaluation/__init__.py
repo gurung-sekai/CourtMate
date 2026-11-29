@@ -1,1 +1,1 @@
-"""Independent evaluation preparation tools (Python standard library only)."""
+"""CourtMate evaluation utilities."""

@@ -265,7 +265,7 @@ VAGUE_TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re
 # Periods constrain a supplied clock hour; they never supply one themselves.
 PERIOD_HOURS = {
     "morning": range(0, 12),
-    "afternoon": range(12, 17),
+    "afternoon": range(12, 18),
     "evening": range(17, 24),
     "tonight": range(17, 24),
 }
@@ -305,7 +305,7 @@ TIME_PATTERN = re.compile(
     # Compact 24-hour time is restricted to an explicit time cue or reply.
     r"|\bat\s+(?P<compact_hour>\d{2})(?P<compact_minute>\d{2})\b"
     r"|(?<![\w/])(?P<ampm_hour>\d{1,2})\s*(?P<ampm_suffix>am|pm)\b"
-    r"|\b(?:make\s+it|change\s+to|move\s+to)\s+(?P<change_hour>\d{1,2})\b(?!\s*(?:am|pm|:|\.\d))"
+    r"|\b(?:make\s+it|change\s+to|move\s+to)\s+(?P<change_hour>\d{1,2})\b(?!\s*(?:am|pm|:|\.\d|h\b|hrs?\b|hours?\b|mins?\b|minutes?\b))"
     r"|\bat\s+(?P<at_hour>\d{1,2})\b(?![:.])"
     r"(?!\s*(?:hours?|hrs?|minutes?|mins?)\b)",
     re.IGNORECASE,
@@ -322,6 +322,7 @@ def extract_times(
 ) -> tuple[EntityMatch, ...]:
     """Extract times, using a known period only to constrain ambiguous hours."""
     entities = []
+    # 1. Derive a period constraint without inventing an exact time.
     explicit_period = time_period(text)
     competing_periods = bool(VAGUE_TIME_PATTERN.search(text)) and explicit_period is None
     period = explicit_period or (None if competing_periods else period_hint)
@@ -355,6 +356,7 @@ def extract_times(
             "That hour does not match the requested period." if not candidates else None,
         ),)
 
+    # 2. Detect ranges and alternatives before individual times.
     # Avoid treating the end of "from 6 to 8pm" as its start time.
     range_pattern = re.compile(
         r"\bfrom\s+\d{1,2}(?::\d{2})?\s+(?:to|until|-)\s+"
@@ -393,6 +395,7 @@ def extract_times(
             "Please choose one period and start time." if competing_periods else None,
         ))
 
+    # 3. Interpret individual clock expressions outside those spans.
     for match in TIME_PATTERN.finditer(text):
         if any(rng.start() <= match.start() < rng.end() for rng in (*ranges, *alternatives)):
             continue
@@ -490,6 +493,7 @@ def extract_times(
             )
         )
 
+    # 4. Preserve unresolved periods and conflicting clock candidates.
     # A period of the day is contextual information, not a bookable clock time.
     # Keep its source span and ambiguity so the dialogue can ask a useful question.
     if not entities:
@@ -619,6 +623,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     """Extract durations in minutes without double-counting text spans."""
     entities = []
 
+    # 1. Preserve ambiguous ranges and incomplete expressions first.
     for pattern in (
         DURATION_RANGE_PATTERN, DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN,
         DURATION_ALTERNATIVE_PATTERN, INCOMPLETE_DURATION_PATTERN,
@@ -631,6 +636,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
                 value=None, status="ambiguous",
             ))
 
+    # 2. Parse decimal durations exactly, before overlapping simple patterns.
     # Parse exact minute values without rounding or converting enormous integers.
     # Policy validation, not ambiguity handling, rejects unsupported durations.
     for match in DECIMAL_DURATION_PATTERN.finditer(text):
@@ -652,6 +658,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
             reason=None if valid else "Bookings are 1 or 2 hours.",
         ))
 
+    # 3. Interpret half-hour and compound expressions as a single span.
     for pattern in (SPOKEN_HALF_DURATION_PATTERN, HALF_ADDED_DURATION_PATTERN):
         for match in pattern.finditer(text):
             if _overlaps(match, entities):
@@ -677,6 +684,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
             )
         )
 
+    # 4. Extract simple durations only from previously unused spans.
     occupied_entities = entities.copy()
     for match in DURATION_PATTERN.finditer(text):
         if _overlaps(match, occupied_entities):
@@ -698,6 +706,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
             )
         )
 
+    # 5. Distinct resolved values represent ambiguity, not a choice to guess.
     options = tuple(sorted({
         entity.value for entity in entities if entity.value is not None
     }))

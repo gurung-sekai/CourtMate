@@ -29,7 +29,7 @@ EXIT_PHRASES = {
 }
 
 RESET_PHRASES = {"start over", "restart", "never mind"}
-HELP_PHRASES = {"help", "what can i say", "what can i do", "what can you do"}
+HELP_PHRASES = {"help", "what can i say", "what can i do", "what can i do next", "what can you do"}
 AFFIRMATIONS = {"yes", "yes please", "yeah", "yep", "confirm", "go ahead", "book it"}
 DISCARD_PHRASES = {"discard", "discard draft", "discard booking", "abandon draft"}
 REPEAT_PHRASES = {"book another one", "another court", "same again", "book another court"}
@@ -305,6 +305,17 @@ class DialogueManager:
         self.session.suspended_question = None
         update = collect_details(self.session, message, now=self.clock(), initial=True)
         update = self._availability_update(update)
+        # AI-assisted audit fix: recognise an introduction before a booking request.
+        # Only the leading clause is checked using the existing name rules.
+        greeting = ""
+        if self.session.name is None:
+            lead = re.split(r"\s+and\s+", message, maxsplit=1, flags=re.I)[0]
+            name = extract_name(lead, awaiting_name=self.session.awaiting_name)
+            if name and lead.strip() != message.strip():
+                self.session.name = name
+                greeting = f"Nice to meet you, {name}! "
+        self.session.awaiting_name = False
+        update = type(update)(response=greeting + update.response, action=update.action)
         if repeat:
             person = f", {self.session.name}" if self.session.name else ""
             update = type(update)(
@@ -338,7 +349,7 @@ class DialogueManager:
                 self.session.pending_question = PendingQuestion("slot", "sport", "fill_slot")
                 return DialogueTurn(SPORT_PROMPT, Interpretation(text=message, kind="intent", intent=frame.task), "reprompt")
         if frame and frame.task == "AVAILABILITY" and question.expected == "start_time" and frame.offered_alternatives:
-            index = select_time_option(command)
+            index = select_time_option(command, len(frame.offered_alternatives))
             if index is not None:
                 if index >= len(frame.offered_alternatives):
                     return DialogueTurn(f"Choose an option from 1 to {len(frame.offered_alternatives)}, or give another time.", Interpretation(text=message, kind="unknown"), "reprompt")
@@ -371,7 +382,7 @@ class DialogueManager:
         # changing the booking. Do not reinterpret short slot answers as detours.
         if not extraction.entities and len(message.split()) >= 3 and (
             message.endswith("?")
-            or message.casefold().startswith(("what ", "how ", "who ", "can ", "could "))
+            or message.casefold().startswith(("what ", "what's ", "whats ", "how ", "who ", "who's ", "can ", "could "))
         ):
             detour = self._detour_turn(
                 message, question, excluded_intents={"BOOK", "GOODBYE"},
@@ -497,12 +508,7 @@ class DialogueManager:
         # Numbered choices refer only to times we offered for this draft.
         frame = self.session.frame
         if frame is not None and frame.offered_alternatives:
-            selection = None
-            numeric = re.fullmatch(r"(?:option\s+)?([1-9])", command)
-            if numeric:
-                selection = int(numeric.group(1)) - 1
-            elif command in ORDINALS:
-                selection = ORDINALS[command]
+            selection = select_time_option(command, len(frame.offered_alternatives))
 
             if selection is not None:
                 if selection >= len(frame.offered_alternatives):
@@ -533,7 +539,21 @@ class DialogueManager:
 
         # Questions are detours, not consent. Preserve the draft and resume
         # confirmation after answering a knowledge question.
-        if re.match(r"^(?:what|who|where|when|why|how|can|could|is|are|do|does)\b", message, re.I):
+        # AI-assisted audit fix: question-shaped requests can correct a draft.
+        # Anchor correction cues to avoid treating ordinary knowledge questions
+        # containing a time as requests to change a reservation.
+        is_correction = bool(
+            re.match(
+                r"^(?:how about|what about|(?:can|could|would|will)\s+(?:i|we|you)\s+"
+                r"(?:please\s+)?(?:make|change|move|switch)\b|do\b.*\binstead\b)",
+                message, re.I,
+            )
+            and extract_entities(message, now=self.clock()).entities
+        )
+        if not is_correction and re.match(
+            r"^(?:what|who|where|when|why|how|can|could|is|are|do|does|would|will)\b",
+            message, re.I,
+        ):
             detour = self._detour_turn(message, question, excluded_intents={"BOOK", "GOODBYE"})
             if detour is not None:
                 return detour
@@ -547,11 +567,14 @@ class DialogueManager:
         # correction, not consent. Slot collection validates it again.
         extraction = extract_entities(message, now=self.clock())
         if extraction.entities:
+            before = dict(self.session.frame.slots) if self.session.frame else {}
             update = collect_details(self.session, message, now=self.clock())
             needs_clarification = self.session.phase == DialoguePhase.COLLECTING
+            unchanged = self.session.frame is not None and self.session.frame.slots == before
             prefix = (
                 "I need to clarify that change. "
                 if needs_clarification
+                else "Those details match the current draft. " if unchanged
                 else "I've updated the draft. "
             )
             return DialogueTurn(
@@ -578,6 +601,7 @@ class DialogueManager:
         question = self.session.pending_question
         assert question is not None
 
+        # 1. Resolve an outstanding decision about abandoning or switching tasks.
         if question.on_resolve == "resolve_task_switch":
             selected = self._chosen_intent(message, question)
 
@@ -618,6 +642,7 @@ class DialogueManager:
 
             return self._reprompt(message, question)
 
+        # 2. Handle cancellation and availability requests without losing the draft.
         # Only direct cancellation requests may interrupt the active draft.
         cancellation = (
             cancellation_kind(message)
@@ -663,11 +688,13 @@ class DialogueManager:
                 action="intent_response",
             )
 
+        # 3. Route replies to the active slot or confirmation handler.
         if question.kind == "slot":
             return self._handle_booking_slot(message, question)
         if question.kind == "confirm":
             return self._handle_booking_draft(message, question)
 
+        # 4. Resolve top-level intent choices only when no draft is bypassed.
         # A fresh explicit booking request resolves a top-level intent choice.
         # Pass the original message to collection, preserving every supplied slot.
         # Never bypass an active draft, cancellation choice or confirmation.
@@ -696,6 +723,7 @@ class DialogueManager:
                 action="resolve_choice",
             )
 
+        # 5. Handle contextual detours and reprompt if the choice is unresolved.
         # An ordinal that was not offered is not a general QA question.
         if CONTEXT_REFERENCE.fullmatch(message.casefold().strip(" .!?")):
             return self._reprompt(message, question)
