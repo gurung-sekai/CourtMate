@@ -1,10 +1,7 @@
 {
   "provenance": {
-    "source": "JSON metric summaries printed by GitHub Actions; not full artifact traces",
-    "workflow_run_id": "46303028025",
-    "artifact_id": "15326299498",
-    "evaluated_revision": "873c9fd0ef363a8802bbecb6949578e3b566a058",
-    "runner_revision": "91420d26362d309159f83e10430e20ec8d40a66c",
+    "source": "Summary of automated development test runs, not full test logs.",
+    "stage": "Before refinement",
     "development_only": true
   },
   "scenarios": {
