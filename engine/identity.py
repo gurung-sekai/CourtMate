@@ -9,7 +9,8 @@ import re
 NAME_PATTERN = re.compile(
     # Explicit name commands may follow a conversational repair marker.
     r"(?:(?:hi|hello|hey|actually|no|sorry|oh)[!,.]?\s+)*"
-    r"(?:my name is|call me)\s+"
+    r"(?:my name(?:\s+is|['’]s)|(?:you\s+can\s+)?call me|"
+    r"i(?:['’]m|\s+am)\s+called)\s+"
     r"([A-Za-z]+(?:[-'][A-Za-z]+)*"
     r"(?:\s+[A-Za-z]+(?:[-'][A-Za-z]+)*)?)[.!]?",
     re.IGNORECASE
@@ -24,12 +25,21 @@ INTRO_NAME_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# These replies identify a name only when the system has asked for one.
+CONTEXT_NAME_PATTERN = re.compile(
+    r"(?:it(?:['’]s|\s+is)|this\s+is)\s+"
+    r"([A-Za-z]+(?:[-'][A-Za-z]+)*"
+    r"(?:\s+[A-Za-z]+(?:[-'][A-Za-z]+)*)?)[.!]?",
+    re.IGNORECASE,
+)
+
 INVALID_INTRO_NAME_WORDS = {
     "a", "an", "the", "not", "fine", "good", "great", "okay", "ok",
     "tired", "hungry", "sad", "happy", "busy", "sick", "sorry",
     "here", "ready", "free", "late", "early", "bored", "well",
     "going", "trying", "looking", "thinking", "booking",
     "done", "finished", "leaving", "off", "out", "in", "all",
+    "me", "it", "this", "that", "okay", "wrong", "right", "help", "nothing",
 }
 
 # Reject common commands and negations mistaken for names.
@@ -40,12 +50,21 @@ INVALID_NAME_WORDS = {
 }
 
 
+def _format_name(candidate: str) -> str:
+    """Preserve user-supplied capitalisation; tidy an all-lowercase name."""
+    return candidate if any(letter.isupper() for letter in candidate) else candidate.title()
+
+
 def extract_name(message: str, *, awaiting_name: bool = False,
                  known_name: str | None = None) -> str | None:
     """Recognise a name without confusing it with a command."""
     clean = message.strip()
     match = NAME_PATTERN.fullmatch(clean)
     implicit_intro = False
+    contextual_reply = False
+    if not match and awaiting_name and known_name is None:
+        match = CONTEXT_NAME_PATTERN.fullmatch(clean)
+        contextual_reply = match is not None
     if not match and known_name is None:
         # A bare self-description is not identity evidence outside a name question.
         # A greeting-prefixed introduction is an explicit introduction in context.
@@ -61,7 +80,9 @@ def extract_name(message: str, *, awaiting_name: bool = False,
     # Otherwise ask for a bare name or an explicit "my name is X" statement.
     if implicit_intro and not candidate[0].isupper():
         return None
-    if implicit_intro and candidate.casefold() in INVALID_INTRO_NAME_WORDS:
+    if (implicit_intro or contextual_reply) and any(
+        word.casefold() in INVALID_INTRO_NAME_WORDS for word in candidate.split()
+    ):
         return None
     if any(
         word.casefold() in INVALID_NAME_WORDS
@@ -69,7 +90,7 @@ def extract_name(message: str, *, awaiting_name: bool = False,
     ):
         return None
 
-    return candidate.title()
+    return _format_name(candidate)
 
 
 # Ordinary replies are not names merely because a name was requested.
@@ -91,6 +112,6 @@ def bare_name(message: str) -> str | None:
            for word in clean.split()):
         return None
     # Do not turn first-person statements such as "I'm Done" into a bare name.
-    if re.match(r"^(?:i['’]m|i\s+am)\b", clean, re.I):
+    if re.match(r"^(?:i['’]m|i\s+am|it['’]s|it\s+is|this\s+is)\b", clean, re.I):
         return None
-    return clean.title()
+    return _format_name(clean)
