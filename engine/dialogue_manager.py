@@ -248,7 +248,10 @@ class DialogueManager:
                 return self._view_bookings(message, question)
             if result.intent == "AVAILABILITY" and self.session.frame is not None:
                 return DialogueTurn(
-                    response="I can check another slot after you finish or discard this draft. " + self._question_prompt(question),
+                    response=(
+                        "I can check another slot after you finish or discard this draft. "
+                        + self._question_prompt(question)
+                    ),
                     interpretation=Interpretation.from_intent_result(message, result),
                     action="intent_response",
                 )
@@ -275,7 +278,11 @@ class DialogueManager:
         answer = view_bookings(self.session, self.booking_service)
         if question is not None:
             answer += "\n" + self._question_prompt(question)
-        return DialogueTurn(answer, Interpretation(text=message, kind="intent", intent="VIEW_BOOKINGS"), "intent_response")
+        return DialogueTurn(
+            answer,
+            Interpretation(text=message, kind="intent", intent="VIEW_BOOKINGS"),
+            "intent_response",
+        )
 
     def _availability_update(self, update: BookingUpdate) -> BookingUpdate:
         return availability_update(self.session, self.booking_service, update)
@@ -344,18 +351,38 @@ class DialogueManager:
             if command in AFFIRMATIONS and not message.endswith("?"):
                 message_for_slots = question.on_resolve.removeprefix("confirm_")
                 update = self._availability_update(collect_details(self.session, message_for_slots, now=self.clock()))
-                return DialogueTurn(update.response, Interpretation(text=message, kind="intent", intent=frame.task), update.action)
+                return DialogueTurn(
+                    update.response,
+                    Interpretation(text=message, kind="intent", intent=frame.task),
+                    update.action,
+                )
             if command == "no":
                 self.session.pending_question = PendingQuestion("slot", "sport", "fill_slot")
-                return DialogueTurn(SPORT_PROMPT, Interpretation(text=message, kind="intent", intent=frame.task), "reprompt")
+                return DialogueTurn(
+                    SPORT_PROMPT,
+                    Interpretation(text=message, kind="intent", intent=frame.task),
+                    "reprompt",
+                )
         if frame and frame.task == "AVAILABILITY" and question.expected == "start_time" and frame.offered_alternatives:
             index = select_time_option(command, len(frame.offered_alternatives))
             if index is not None:
                 if index >= len(frame.offered_alternatives):
-                    return DialogueTurn(f"Choose an option from 1 to {len(frame.offered_alternatives)}, or give another time.", Interpretation(text=message, kind="unknown"), "reprompt")
+                    return DialogueTurn(
+                        f"Choose an option from 1 to {len(frame.offered_alternatives)}, "
+                        "or give another time.",
+                        Interpretation(text=message, kind="unknown"),
+                        "reprompt",
+                    )
                 selected_time = frame.offered_alternatives[index]
-                update = self._availability_update(collect_details(self.session, f"change to {selected_time}", now=self.clock()))
-                return DialogueTurn(f"Option {index + 1} is {readable_time(selected_time)}. " + update.response, Interpretation(text=message, kind="intent", intent="AVAILABILITY"), "select_alternative")
+                update = self._availability_update(collect_details(
+                    self.session, f"change to {selected_time}", now=self.clock(),
+                ))
+                return DialogueTurn(
+                    f"Option {index + 1} is {readable_time(selected_time)}. "
+                    + update.response,
+                    Interpretation(text=message, kind="intent", intent="AVAILABILITY"),
+                    "select_alternative",
+                )
         if frame and frame.task == "AVAILABILITY" and question.expected == "duration":
             if question.on_resolve in {"accept_duration_60", "accept_duration_120"}:
                 if command in AFFIRMATIONS and not message.endswith("?"):
@@ -364,7 +391,11 @@ class DialogueManager:
                         self.session, f"{length} minutes", now=self.clock(),
                     ))
                     # Duration acceptance prepares a draft, not a reservation.
-                    return DialogueTurn(update.response, Interpretation(text=message, kind="intent", intent="AVAILABILITY"), update.action)
+                    return DialogueTurn(
+                        update.response,
+                        Interpretation(text=message, kind="intent", intent="AVAILABILITY"),
+                        update.action,
+                    )
                 if command in {"no", "nope"}:
                     frame.slots["start_time"] = None
                     frame.offered_alternatives = ()
@@ -375,7 +406,12 @@ class DialogueManager:
                         "reprompt",
                     )
         if frame and frame.task == "AVAILABILITY" and question.expected == "duration" and command in AFFIRMATIONS:
-            return DialogueTurn("Please choose a duration first; yes alone does not specify one. " + self._availability_update(BookingUpdate("", "reprompt")).response, Interpretation(text=message, kind="intent", intent="AVAILABILITY"), "reprompt")
+            return DialogueTurn(
+                "Please choose a duration first; yes alone does not specify one. "
+                + self._availability_update(BookingUpdate("", "reprompt")).response,
+                Interpretation(text=message, kind="intent", intent="AVAILABILITY"),
+                "reprompt",
+            )
 
         extraction = extract_entities(message, now=self.clock())
         # A question or an instruction-like digression can be answered without
@@ -545,7 +581,13 @@ class DialogueManager:
         is_correction = bool(
             re.match(
                 r"^(?:how about|what about|(?:can|could|would|will)\s+(?:i|we|you)\s+"
-                r"(?:please\s+)?(?:make|change|move|switch)\b|do\b.*\binstead\b)",
+                r"(?:please\s+)?(?:make|change|move|switch)\b"
+                r"|(?:can|could|would|will)\s+(?:i|we|you)\s+"
+                r"(?:please\s+)?(?:start|do)\b.*\binstead\b"
+                r"|(?:can|could|would)\s+it\s+be\s+(?:at\s+|on\s+|for\s+)?"
+                r"(?:\d|an?\s+hour\b|one\s+hour\b|two\s+hours\b)"
+                r"|would\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)\s+work\s*[?.!]?\s*$"
+                r"|do\b.*\binstead\b)",
                 message, re.I,
             )
             and extract_entities(message, now=self.clock()).entities
@@ -568,7 +610,10 @@ class DialogueManager:
         extraction = extract_entities(message, now=self.clock())
         if extraction.entities:
             before = dict(self.session.frame.slots) if self.session.frame else {}
-            update = collect_details(self.session, message, now=self.clock())
+            update = collect_details(
+                self.session, message, now=self.clock(),
+                force_correction=is_correction,
+            )
             needs_clarification = self.session.phase == DialoguePhase.COLLECTING
             unchanged = self.session.frame is not None and self.session.frame.slots == before
             prefix = (
@@ -683,7 +728,10 @@ class DialogueManager:
 
         if is_availability_request(message) and self.session.frame is not None:
             return DialogueTurn(
-                response="Finish or discard this draft before checking another slot. " + self._question_prompt(question),
+                response=(
+                    "Finish or discard this draft before checking another slot. "
+                    + self._question_prompt(question)
+                ),
                 interpretation=Interpretation(text=message, kind="intent", intent="AVAILABILITY"),
                 action="intent_response",
             )

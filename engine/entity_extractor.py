@@ -357,12 +357,19 @@ def extract_times(
         ),)
 
     # 2. Detect ranges and alternatives before individual times.
-    # Avoid treating the end of "from 6 to 8pm" as its start time.
+    # Time ranges and bounds are not exact start times; ask for clarification.
+    # A clock marker distinguishes these from ranges of durations or dates.
     range_pattern = re.compile(
         r"\bfrom\s+\d{1,2}(?::\d{2})?\s+(?:to|until|-)\s+"
         r"\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b"
-        r"|(?<![\w/])\d{1,2}(?::\d{2})?\s*[-–—]\s*"
-        r"\d{1,2}(?::\d{2})?\s*(?:am|pm)\b", re.I
+        r"|(?<![\w/])\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*"
+        r"(?:\bto\b|\buntil\b|[-–—])\s*"
+        r"(?:\d{1,2}:\d{2}\s*(?:am|pm)?|\d{1,2}\s*(?:am|pm))\b"
+        r"|\bbetween\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s+and\s+"
+        r"(?:\d{1,2}:\d{2}\s*(?:am|pm)?|\d{1,2}\s*(?:am|pm))\b"
+        r"|\b(?:before|after)\s+"
+        r"(?:\d{1,2}:\d{2}\s*(?:am|pm)?|\d{1,2}\s*(?:am|pm))\b",
+        re.I,
     )
     ranges = list(range_pattern.finditer(text))
     for match in ranges:
