@@ -1,1 +1,1 @@
-"""CourtMate evaluation utilities."""
+"""CourtMate evaluation tools."""

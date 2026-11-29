@@ -1,5 +1,6 @@
 """Split responses by participant into development and held-out sets.
-Do not use the held-out set for tuning.
+
+Do not use the held-out set to tune the system.
 """
 
 import argparse
@@ -49,7 +50,7 @@ def load_utterances(path: Path) -> list[dict[str, str]]:
 def divide_by_participant(
     rows: list[dict[str, str]], *, seed: int = 3074, dev_fraction: float = 0.33
 ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
-    """Keep each participant's answers in one split."""
+    """Keep each participant's answers in one set."""
     if not 0 < dev_fraction < 1:
         raise ValueError("Development fraction must be between zero and one.")
 
@@ -70,7 +71,7 @@ def save_split(
     input_path: Path, output_dir: Path, *, seed: int = 3074,
     dev_fraction: float = 0.33,
 ) -> tuple[int, int]:
-    """Save private files without overwriting an existing split."""
+    """Save private files without replacing an existing split."""
     rows = load_utterances(input_path)
     dev, held_out = divide_by_participant(
         rows, seed=seed, dev_fraction=dev_fraction
@@ -92,7 +93,7 @@ def save_split(
 
 
 def label_counts(rows: list[dict[str, str]]) -> dict[str, int]:
-    """Count labels, including missing and unlabelled cases."""
+    """Count intent labels, including missing labels and unlabelled cases."""
     counts = Counter(row["gold_intent"] for row in rows)
     return {label: counts[label] for label in sorted(LABELS)} | {"UNLABELLED": counts[""]}
 

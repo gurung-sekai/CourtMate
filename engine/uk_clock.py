@@ -14,7 +14,7 @@ def _last_sunday(year: int, month: int) -> date:
 
 
 def to_uk_time(instant: datetime) -> datetime:
-    """Convert a timezone-aware instant to GMT or BST."""
+    """Convert a time with a timezone to GMT or BST."""
     if not isinstance(instant, datetime) or instant.tzinfo is None or instant.utcoffset() is None:
         raise ValueError("A timezone-aware datetime is required.")
     utc = instant.astimezone(timezone.utc)

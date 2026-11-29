@@ -1,4 +1,4 @@
-"""Store conversation state."""
+"""Store the current chat state."""
 
 from dataclasses import dataclass, field
 from enum import Enum
@@ -6,7 +6,7 @@ from typing import Literal
 
 
 class DialoguePhase(str, Enum):
-    """Represent the current conversation stage."""
+    """Represent the current stage of the chat."""
 
     IDLE = "IDLE"
     COLLECTING = "COLLECTING"
@@ -38,7 +38,7 @@ PendingKind = Literal["slot", "choice", "confirm"]
 
 @dataclass
 class PendingQuestion:
-    """Store the expected reply and a named resolution action, not a callback."""
+    """Store the expected reply and the name of the next action."""
 
     kind: PendingKind
     expected: str | tuple[str, ...]
@@ -57,7 +57,7 @@ class PendingQuestion:
 
 @dataclass
 class SessionState:
-    """Store details remembered during a conversation."""
+    """Store details remembered during a chat."""
 
     name: str | None = None
     awaiting_name: bool = False

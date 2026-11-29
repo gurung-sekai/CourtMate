@@ -25,7 +25,7 @@ class QARetriever:
         dataset_path: str | Path,
         threshold: float = 0.55
     ) -> None:
-        """Load questions and prepare the search index."""
+        """Load questions and prepare them for searching."""
 
         with open(dataset_path, newline="", encoding="utf-8-sig") as file:
             reader = csv.DictReader(file)

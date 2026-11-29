@@ -1,4 +1,4 @@
-"""Check availability and session bookings without reserving courts.
+"""Check free courts and session bookings without reserving courts.
 
 Availability checks may prepare a draft, but never confirm a booking.
 """
@@ -23,7 +23,7 @@ def is_availability_request(message: str) -> bool:
 
 
 def view_bookings(session: SessionState, service: BookingService) -> str:
-    """List bookings made in this session, even if the name changes."""
+    """List bookings made in this chat, even if the name changes."""
     records = service.bookings_by_reference(session.confirmed_booking_ids)
     if not records:
         return "You haven't confirmed any bookings in this conversation."
@@ -35,7 +35,7 @@ def view_bookings(session: SessionState, service: BookingService) -> str:
 
 
 def select_time_option(command: str, count: int = 3) -> int | None:
-    """Recognise numbered or ordinal time choices."""
+    """Recognise numbered choices and words such as 'first'."""
     number = re.fullmatch(r"(?:option\s+)?([1-9])", command)
     if number:
         return int(number.group(1)) - 1
@@ -49,7 +49,7 @@ def select_time_option(command: str, count: int = 3) -> int | None:
 
 def availability_update(session: SessionState, service: BookingService,
                         update: BookingUpdate) -> BookingUpdate:
-    """Show available times or durations and wait for approval."""
+    """Show free times or booking lengths and wait for approval."""
     frame = session.frame
     if frame is None or frame.task != "AVAILABILITY":
         return update

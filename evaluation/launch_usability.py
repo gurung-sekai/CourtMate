@@ -1,4 +1,5 @@
 """Launch a usability task from the project root.
+
 Optional approved logging: --log --participant-id P00001
 """
 import argparse
@@ -19,7 +20,7 @@ from engine.conversation_logger import ConversationLogger
 
 
 def prepare(task, clock):
-    """Create a fresh inventory with a conflict for task 2."""
+    """Set up fresh courts, with a booking conflict for task 2."""
     # Use a new inventory for each task; task 2 deliberately creates a conflict.
     service = BookingService(clock=clock)
     if task == 2:

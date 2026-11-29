@@ -1,7 +1,7 @@
-"""Evaluate entity extraction and QA on labelled development cases.
+"""Test entity extraction and question answering on development cases.
 
-Uses fixed dates and routing_dev_v1.tsv. QA checks exact source retrieval,
-not semantic correctness. No participant data is used.
+Uses fixed dates and routing_dev_v1.tsv. The QA check compares the source
+question, not the meaning of the answer. No participant data is used.
 """
 import argparse
 import csv

@@ -41,7 +41,7 @@ class TfidfVectoriser:
         documents: Sequence[str],
         background_documents: Sequence[str] = ()
     ) -> "TfidfVectoriser":
-        """Learn IDF using training and optional background text."""
+        """Calculate IDF using training and optional background text."""
         if isinstance(documents, str) or isinstance(background_documents, str):
             raise TypeError("Pass a collection of strings, not a single string.")
 

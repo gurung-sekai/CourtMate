@@ -1,7 +1,7 @@
 """Compare three intent classifiers on labelled development cases.
 
-Requires scikit-learn for evaluation only. Uses the recovered original
-method with TSV support. No training data changes.
+Scikit-learn is only needed for evaluation. Uses the original method with
+TSV support. Training data stays unchanged.
 """
 
 import argparse
@@ -21,7 +21,7 @@ from sklearn.preprocessing import normalize
 
 
 def sha(path):
-    """Calculate a file hash to identify the exact input."""
+    """Calculate a file hash to identify the input."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 

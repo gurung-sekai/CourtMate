@@ -1,5 +1,6 @@
 """Compare routing on 76 development cases using routing_dev_v1.tsv.
-Does not measure QA answer correctness or entity extraction.
+
+Does not test QA answer correctness or entity extraction.
 """
 import argparse
 import csv

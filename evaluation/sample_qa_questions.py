@@ -1,4 +1,4 @@
-"""Select distinct QA questions by question type using a fixed seed."""
+"""Select unique QA questions by type using a fixed random seed."""
 
 import csv
 from collections import Counter

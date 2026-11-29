@@ -1,4 +1,4 @@
-"""Run a repeatable automated crash test, not an accuracy evaluation."""
+"""Run a repeatable crash test, not an accuracy test."""
 
 import argparse
 import random
@@ -16,7 +16,7 @@ from engine.qa_retriever import QARetriever
 
 
 def run(per_state: int = 712, seed: int = 3074) -> int:
-    """Test independent input turns across eight contexts."""
+    """Test separate messages across eight chat contexts."""
     qa = QARetriever(ROOT / "data" / "COMP3074-CW1-Dataset.csv")
     matcher = build_matcher(ROOT, qa)
     clocks = (

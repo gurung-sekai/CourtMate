@@ -1,6 +1,6 @@
-"""Convert form responses into one row per utterance.
+"""Put each form response on a separate row.
 
-Use prompt IDs P01-P25 and leave gold labels blank for later annotation.
+Use prompt IDs P01-P25. Leave correct intent labels blank for later review.
 """
 
 import argparse

@@ -1,8 +1,8 @@
 """Run 36 automated development scenarios.
 
-Run from the project root. --root selects a version; --out saves results.
-A fixed clock keeps runs comparable. Timings measure system response,
-not participant task completion. No human sessions are included.
+Run from the project root. Use --root to select a version and --out to save
+results. A fixed clock keeps runs comparable. Timings measure the system's
+response time, not human task completion. No participant sessions are used.
 """
 import argparse
 import json
@@ -183,7 +183,7 @@ for i, order in enumerate(orders):
 
 
 def summary(group):
-    """Summarise scenario success, turns and repairs."""
+    """Summarise successful scenarios, turns and repairs."""
     return {
         "attempts": len(group),
         "correct_reservations": sum(r[7] for r in group),
