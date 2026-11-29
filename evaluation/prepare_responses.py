@@ -1,7 +1,6 @@
-"""Convert a form CSV export into one row per utterance.
+"""Convert form responses into one row per utterance.
 
-Only the prompt ID (P01-P25) is needed from each question header.
-Gold labels stay blank so they can be assigned after reading the response.
+Use prompt IDs P01-P25 and leave gold labels blank for later annotation.
 """
 
 import argparse
@@ -14,7 +13,7 @@ FIELDS = ("participant_id", "prompt_id", "utterance", "gold_intent")
 
 
 def prepare(input_path: Path, output_path: Path) -> int:
-    """Write consenting participants' text responses in long format."""
+    """Export responses from consenting participants."""
     with input_path.open("r", newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         columns = reader.fieldnames or []

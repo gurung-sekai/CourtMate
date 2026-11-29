@@ -1,4 +1,4 @@
-"""Select distinct dataset questions reproducibly by interrogative type."""
+"""Select distinct QA questions by question type using a fixed seed."""
 
 import csv
 from collections import Counter

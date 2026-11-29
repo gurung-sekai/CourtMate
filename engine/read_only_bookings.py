@@ -1,6 +1,6 @@
-"""Read-only inventory and current-session history dialogue helpers.
+"""Check availability and session bookings without reserving courts.
 
-A successful availability check can prepare a draft, but never creates a booking.
+Availability checks may prepare a draft, but never confirm a booking.
 """
 
 # AI-assisted robustness refinements; see README and the report AI statement.
@@ -16,7 +16,7 @@ from engine.session import DialoguePhase, PendingQuestion, SessionState
 
 
 def is_availability_request(message: str) -> bool:
-    """Identify explicit court availability queries without overriding booking commands."""
+    """Recognise availability questions without overriding booking requests."""
     return bool(
         re.search(r"\b(?:available|availability|free|vacant)\b", message, re.I)
         and re.search(r"\b(?:court|courts|tennis|badminton|squash|badmington|tenis)\b", message, re.I)
@@ -25,7 +25,7 @@ def is_availability_request(message: str) -> bool:
 
 
 def view_bookings(session: SessionState, service: BookingService) -> str:
-    """List only references created by this session, regardless of name changes."""
+    """List bookings made in this session, even if the name changes."""
     records = service.bookings_by_reference(session.confirmed_booking_ids)
     if not records:
         return "You haven't confirmed any bookings in this conversation."
@@ -37,7 +37,7 @@ def view_bookings(session: SessionState, service: BookingService) -> str:
 
 
 def select_time_option(command: str, count: int = 3) -> int | None:
-    """Resolve numbered or ordinal replies to an offered time."""
+    """Recognise numbered or ordinal time choices."""
     number = re.fullmatch(r"(?:option\s+)?([1-9])", command)
     if number:
         return int(number.group(1)) - 1
@@ -51,7 +51,7 @@ def select_time_option(command: str, count: int = 3) -> int | None:
 
 def availability_update(session: SessionState, service: BookingService,
                         update: BookingUpdate) -> BookingUpdate:
-    """Report available durations or alternatives and leave booking consent pending."""
+    """Show available times or durations and wait for approval."""
     frame = session.frame
     if frame is None or frame.task != "AVAILABILITY":
         return update

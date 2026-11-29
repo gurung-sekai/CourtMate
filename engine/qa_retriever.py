@@ -1,5 +1,5 @@
 
-"""Find answers to questions using the coursework QA dataset."""
+"""Find answers in the coursework QA dataset."""
 
 import csv
 from dataclasses import dataclass
@@ -10,7 +10,7 @@ from engine.vectoriser import TfidfVectoriser
 
 @dataclass(frozen=True)
 class QAResult:
-    """Store a question, its answer and similarity score."""
+    """Store a question, answer and similarity score."""
 
     question: str
     answer: str
@@ -18,14 +18,14 @@ class QAResult:
 
 
 class QARetriever:
-    """Find the most relevant answer using TF-IDF."""
+    """Find answers using TF-IDF."""
 
     def __init__(
         self,
         dataset_path: str | Path,
         threshold: float = 0.55
     ) -> None:
-        """Load the questions and prepare them for searching."""
+        """Load questions and prepare the search index."""
 
         with open(dataset_path, newline="", encoding="utf-8-sig") as file:
             reader = csv.DictReader(file)
@@ -55,7 +55,7 @@ class QARetriever:
         self.question_vectors = self.vectoriser.transform(questions)
 
     def search(self, query: str) -> QAResult | None:
-        """Return the closest answer if its similarity is high enough."""
+        """Return the closest answer if its score is high enough."""
 
         if not isinstance(query, str):
             raise TypeError("The query must be a string.")

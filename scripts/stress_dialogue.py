@@ -1,4 +1,4 @@
-"""Reproducible synthetic crash smoke test; not an intent-accuracy evaluation."""
+"""Run a repeatable automated crash test, not an accuracy evaluation."""
 
 import argparse
 import random
@@ -16,7 +16,7 @@ from engine.qa_retriever import QARetriever
 
 
 def run(per_state: int = 712, seed: int = 3074) -> int:
-    """Exercise a fixed number of independent input turns in eight contexts."""
+    """Test independent input turns across eight contexts."""
     qa = QARetriever(ROOT / "data" / "COMP3074-CW1-Dataset.csv")
     matcher = build_matcher(ROOT, qa)
     clocks = (

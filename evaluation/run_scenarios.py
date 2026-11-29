@@ -1,9 +1,8 @@
-"""Run 36 automated development scenarios (AI-assisted evaluation code).
+"""Run 36 automated development scenarios (AI-assisted code).
 
-Run from the repository root: python evaluation/run_scenarios.py
---root selects a checkout; --out saves detailed automated conversation traces.
-A fixed clock makes runs comparable. Timings measure system processing, not
-human task completion. The scripted scenarios are not participant sessions.
+Run from the project root. --root selects a version; --out saves results.
+A fixed clock keeps runs comparable. Timings measure system response,
+not participant task completion. No human sessions are included.
 """
 import argparse
 import json
@@ -96,7 +95,7 @@ for i, order in enumerate(orders):
         }
 
         def send(msg):
-            """Process an automated turn and capture the draft state."""
+            """Process a test message and record the draft."""
             global conflict, answered, corrected
             start = time.perf_counter()
             r = bot.process(msg)
@@ -184,7 +183,7 @@ for i, order in enumerate(orders):
 
 
 def summary(group):
-    """Aggregate scenario outcomes, turns and repair counts."""
+    """Summarise scenario success, turns and repairs."""
     return {
         "attempts": len(group),
         "correct_reservations": sum(r[7] for r in group),

@@ -1,8 +1,7 @@
-"""Compare three intent classifiers on the labelled development set.
+"""Compare three intent classifiers on labelled development cases.
 
-Run from the project root. Scikit-learn is an evaluation-only dependency.
-Recovered original method, with AI-assisted formatting and TSV input adaptation.
-No training data or chatbot configuration is changed.
+Requires scikit-learn for evaluation only. Uses the recovered original
+method with AI-assisted formatting and TSV support. No training data changes.
 """
 
 import argparse
@@ -22,7 +21,7 @@ from sklearn.preprocessing import normalize
 
 
 def sha(path):
-    """Identify the exact input file used for reproducibility."""
+    """Calculate a file hash to identify the exact input."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 

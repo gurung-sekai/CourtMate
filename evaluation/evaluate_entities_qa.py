@@ -1,8 +1,7 @@
-"""Controlled entity and QA diagnostics on the annotated v1 development set.
+"""Evaluate entity extraction and QA on labelled development cases.
 
-Run from repository root: python evaluation/evaluate_entities_qa.py
-Uses fixed reference dates, the annotated GOLD values and routing_dev_v1.tsv.
-No participant data. Exact-source QA retrieval is not a semantic accuracy measure.
+Uses fixed dates and routing_dev_v1.tsv. QA checks exact source retrieval,
+not semantic correctness. No participant data is used.
 """
 import argparse
 import csv

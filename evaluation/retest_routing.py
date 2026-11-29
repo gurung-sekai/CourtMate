@@ -1,6 +1,5 @@
-"""Compare the same 76 controlled development utterances on any checkout.
-Case IDs, gold labels and utterances are stored in routing_dev_v1.tsv.
-This checks routing, not QA answer correctness or entity extraction.
+"""Compare routing on 76 development cases using routing_dev_v1.tsv.
+Does not measure QA answer correctness or entity extraction.
 """
 import argparse
 import csv

@@ -1,4 +1,4 @@
-"""Text processing and TF-IDF calculations for CourtMate."""
+"""Calculate TF-IDF weights and text similarity."""
 
 import re
 import math
@@ -7,7 +7,7 @@ from collections.abc import Sequence
 WORD_PATTERN = re.compile(r"\b\w+(?:'\w+)?\b", flags=re.UNICODE)
 
 class TfidfVectoriser:
-    """Convert text into numerical weights for comparing sentences."""
+    """Convert text into weights for comparison."""
 
     def __init__(self, ngram_range: tuple[int, int] = (1, 2)) -> None:
         minimum, maximum = ngram_range
@@ -19,7 +19,7 @@ class TfidfVectoriser:
         self._fitted = False
 
     def _terms(self, text: str) -> list[str]:
-        """Turn text into individual words and word pairs."""
+        """Split text into words and word pairs."""
         # Casefold removes casing differences; bigrams keep local word order
         # (e.g. "book court") without building a full language model.
         tokens = WORD_PATTERN.findall(text.casefold())
@@ -30,7 +30,7 @@ class TfidfVectoriser:
         return terms
 
     def _term_frequencies(self, text: str) -> dict[str, int]:
-        """Count how often each term appears."""
+        """Count each term."""
         frequencies: dict[str, int] = {}
         for term in self._terms(text):
             frequencies[term] = frequencies.get(term, 0) + 1
@@ -41,7 +41,7 @@ class TfidfVectoriser:
         documents: Sequence[str],
         background_documents: Sequence[str] = ()
     ) -> "TfidfVectoriser":
-        """Learn IDF from documents plus optional background texts."""
+        """Learn IDF using training and optional background text."""
         if isinstance(documents, str) or isinstance(background_documents, str):
             raise TypeError("Pass a collection of strings, not a single string.")
 
@@ -80,7 +80,7 @@ class TfidfVectoriser:
         return self
 
     def transform(self, texts: Sequence[str]) -> list[dict[str, float]]:
-        """Convert text into TF-IDF weights using learned IDF values."""
+        """Convert text into TF-IDF weights."""
         if isinstance(texts, str):
             raise TypeError("Pass a collection of texts, not a single string.")
         if not self._fitted:
@@ -121,7 +121,7 @@ class TfidfVectoriser:
         return dot_product / (magnitude_a * magnitude_b)
 
     def search(self, query: str, top_k: int = 3) -> list[tuple[int, float]]:
-        """Find the indices and scores of the closest documents."""
+        """Find the closest documents and their scores."""
         if not self._fitted:
             raise RuntimeError("Fit the vectoriser before searching.")
         if not isinstance(query, str):

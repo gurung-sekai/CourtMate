@@ -1,6 +1,5 @@
-"""Create reproducible development and held-out sets by participant.
-
-Do not inspect the held-out file to tune the chatbot.
+"""Split responses by participant into development and held-out sets.
+Do not use the held-out set for tuning.
 """
 
 import argparse
@@ -18,7 +17,7 @@ LABELS = frozenset({
 
 
 def load_utterances(path: Path) -> list[dict[str, str]]:
-    """Read and check the annotated or still-unlabelled long-format CSV."""
+    """Read and check the response CSV."""
     with path.open("r", newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         if tuple(reader.fieldnames or ()) != FIELDS:
@@ -50,7 +49,7 @@ def load_utterances(path: Path) -> list[dict[str, str]]:
 def divide_by_participant(
     rows: list[dict[str, str]], *, seed: int = 3074, dev_fraction: float = 0.33
 ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
-    """Assign a participant and all their answers to exactly one split."""
+    """Keep each participant's answers in one split."""
     if not 0 < dev_fraction < 1:
         raise ValueError("Development fraction must be between zero and one.")
 
@@ -71,7 +70,7 @@ def save_split(
     input_path: Path, output_dir: Path, *, seed: int = 3074,
     dev_fraction: float = 0.33,
 ) -> tuple[int, int]:
-    """Write private files without overwriting an existing frozen split."""
+    """Save private files without overwriting an existing split."""
     rows = load_utterances(input_path)
     dev, held_out = divide_by_participant(
         rows, seed=seed, dev_fraction=dev_fraction
@@ -93,7 +92,7 @@ def save_split(
 
 
 def label_counts(rows: list[dict[str, str]]) -> dict[str, int]:
-    """Count annotated labels, retaining absent labels and unlabelled rows."""
+    """Count labels, including missing and unlabelled cases."""
     counts = Counter(row["gold_intent"] for row in rows)
     return {label: counts[label] for label in sorted(LABELS)} | {"UNLABELLED": counts[""]}
 

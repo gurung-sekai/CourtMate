@@ -1,5 +1,5 @@
 
-"""Generate conversational responses using Lab 3 template selection and gap filling."""
+"""Generate replies using Lab 3 templates and gap filling."""
 
 
 SMALL_TALK_RESPONSES = {
@@ -12,7 +12,7 @@ SMALL_TALK_RESPONSES = {
 
 
 def small_talk_response(response_key: str | None) -> str:
-    """Select a response using the matched training example."""
+    """Choose a reply using the matched example."""
     return SMALL_TALK_RESPONSES.get(
         response_key,
         "Thanks for chatting! How can I help you?"
@@ -27,7 +27,7 @@ def respond(
     *,
     hour: int | None = None,
 ) -> str:
-    """Choose a response based on the user's recognised intent."""
+    """Choose a reply for the recognised intent."""
 
     if intent == "GREETING":
         # The session clock enables time-aware personalisation (Conv Design Lab 2.3).
