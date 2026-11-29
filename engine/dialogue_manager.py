@@ -2,7 +2,9 @@
 
 import re
 
-from engine.booking_requests import BOOKING_REQUEST_PATTERN
+from engine.booking_requests import (
+    BOOKING_CONNECTORS, BOOKING_REQUEST_PATTERN, IMPLICIT_BOOKING_PATTERN,
+)
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -295,6 +297,30 @@ class DialogueManager:
         return (any(e.slot == "sport" for e in entities.entities)
                 or re.search(r"\bcourt\b", message, re.IGNORECASE) is not None)
 
+    def _implicit_booking_request(self, message: str) -> bool:
+        """Recognise booking-shaped sport-first or desire statements safely."""
+        opener = IMPLICIT_BOOKING_PATTERN.match(message)
+        if opener is None:
+            return False
+        entities = extract_entities(message, now=self.clock()).entities
+        if not any(
+            entity.slot == "sport" and entity.status == "resolved"
+            for entity in entities
+        ):
+            return False
+        if not any(entity.slot in {"date", "start_time"} for entity in entities):
+            return False
+
+        # Remove recognised slots and the opener. Only booking connectors may
+        # remain, preventing unrelated sports questions from starting a draft.
+        remaining = list(message[opener.end():])
+        for entity in entities:
+            start = max(entity.span[0] - opener.end(), 0)
+            end = max(entity.span[1] - opener.end(), 0)
+            remaining[start:end] = " " * (end - start)
+        words = re.findall(r"\w+", "".join(remaining).casefold())
+        return all(word in BOOKING_CONNECTORS for word in words)
+
     def _start_booking(self, message: str, *, resolved_choice: bool = False,
                        task: str = "BOOK") -> DialogueTurn:
         """Open a draft and begin collecting missing booking details."""
@@ -578,6 +604,7 @@ class DialogueManager:
         # AI-assisted audit fix: question-shaped requests can correct a draft.
         # Anchor correction cues to avoid treating ordinary knowledge questions
         # containing a time as requests to change a reservation.
+        extraction = extract_entities(message, now=self.clock())
         is_correction = bool(
             re.match(
                 r"^(?:how about|what about|(?:can|could|would|will)\s+(?:i|we|you)\s+"
@@ -590,13 +617,36 @@ class DialogueManager:
                 r"|do\b.*\binstead\b)",
                 message, re.I,
             )
-            and extract_entities(message, now=self.clock()).entities
+            and extraction.entities
         )
         if not is_correction and re.match(
             r"^(?:what|who|where|when|why|how|can|could|is|are|do|does|would|will)\b",
             message, re.I,
         ):
             detour = self._detour_turn(message, question, excluded_intents={"BOOK", "GOODBYE"})
+            # A modal question with booking details may be an unclear correction.
+            # Preserve real QA answers; do not let fuzzy social/history matches
+            # silently dismiss a possible change to the current draft.
+            modal_with_details = bool(
+                extraction.entities
+                and re.match(r"^(?:can|could|would|will|is|are)\b", message, re.I)
+            )
+            if modal_with_details and (
+                detour is None or detour.interpretation.kind != "qa"
+            ):
+                answer = self._qa_turn(message, question)
+                if answer is not None:
+                    return answer
+                return DialogueTurn(
+                    response=(
+                        "Did you want to change your booking? "
+                        "Tell me the new date, start time or duration, "
+                        "for example 'change to 7pm'. "
+                        "Your current draft is unchanged. No booking has been made."
+                    ),
+                    interpretation=Interpretation(text=message, kind="unknown"),
+                    action="reprompt",
+                )
             if detour is not None:
                 return detour
             return DialogueTurn(
@@ -607,7 +657,6 @@ class DialogueManager:
 
         # Any message with booking details (including "yes but 8pm") is a
         # correction, not consent. Slot collection validates it again.
-        extraction = extract_entities(message, now=self.clock())
         if extraction.entities:
             before = dict(self.session.frame.slots) if self.session.frame else {}
             update = collect_details(
@@ -929,7 +978,7 @@ class DialogueManager:
 
         # Explicit booking requests have priority over similarity-based intent
         # ambiguity. Do not mistake a complete court request for a new choice.
-        if self._explicit_booking_request(message):
+        if self._explicit_booking_request(message) or self._implicit_booking_request(message):
             return self._start_booking(message)
 
         # Explicit requests to move an existing reservation are not cancellation.

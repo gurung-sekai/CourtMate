@@ -7,6 +7,7 @@ from pathlib import Path
 from engine.booking_service import BookingService
 from engine.dialogue_manager import DialogueManager
 from engine.entity_extractor import extract_times, extract_durations
+from engine.identity import extract_name, bare_name
 from engine.matcher_factory import build_matcher
 from engine.qa_retriever import QARetriever
 
@@ -207,6 +208,70 @@ class ModalAndRangeTests(unittest.TestCase):
         self.assertFalse(bot.booking_service.list_bookings("Sam"))
         bot.process("yes")
         self.assertEqual(bot.booking_service.list_bookings("Sam")[0].start_time, "18:00")
+
+
+class FinalIdentityAndRecoveryTests(unittest.TestCase):
+    """AI-assisted coverage of identity, ambiguous corrections and booking openers."""
+
+    def test_name_prompt_accepts_natural_introductions(self):
+        for message in (
+            "it's sam", "My name's Sam", "This is Sam",
+            "I'm called Sam", "you can call me Sam",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(extract_name(message, awaiting_name=True), "Sam")
+
+    def test_names_preserve_user_capitalisation(self):
+        for name in ("McDonald", "DeShawn", "MacKenzie-Smith", "O'Neill"):
+            with self.subTest(name=name):
+                self.assertEqual(extract_name("my name is " + name), name)
+                self.assertEqual(bare_name(name), name)
+
+    def test_contextual_name_replies_do_not_capture_status_or_overwrite(self):
+        for message in ("it's fine", "this is good", "it's me"):
+            with self.subTest(message=message):
+                self.assertIsNone(extract_name(message, awaiting_name=True))
+                self.assertIsNone(bare_name(message))
+        self.assertIsNone(extract_name("this is Sam", known_name="Alex"))
+
+    def test_modal_fallback_preserves_draft_and_offers_repair(self):
+        for message in (
+            "could we do it at 7pm?", "is 7pm possible instead?",
+            "would 7pm be better?", "can I book it for 7pm?",
+            "can I get 2 hours instead?", "could I have it at 7pm?",
+        ):
+            with self.subTest(message=message):
+                bot, turn = converse(DRAFT + [message])
+                self.assertEqual(bot.session.frame.slots["start_time"], "17:00")
+                self.assertEqual(bot.session.frame.slots["duration"], 60)
+                self.assertEqual(turn.action, "reprompt")
+                self.assertIn("Did you want to change your booking?", turn.response)
+                self.assertFalse(bot.booking_service.list_bookings("Sam"))
+
+    def test_sport_first_and_desire_requests_open_drafts(self):
+        for message in (
+            "Tennis tomorrow at 6pm for an hour",
+            "Tennis please, tomorrow, 5pm, one hour",
+            "I fancy a game of tennis tomorrow at 6pm for an hour",
+            "I'd love to play badminton next Tuesday at 7pm",
+            "yo can i get badminton tmrw at 6",
+        ):
+            with self.subTest(message=message):
+                bot, _ = converse(["my name is Sam", message])
+                self.assertIsNotNone(bot.session.frame)
+                self.assertFalse(bot.booking_service.list_bookings("Sam"))
+
+    def test_implicit_booking_guard_rejects_unrelated_or_existing_requests(self):
+        for message in (
+            "Shift my confirmed tennis session to tomorrow.",
+            "Tennis tomorrow at 6pm on TV?",
+            "Tennis tournament tomorrow at 6pm",
+            "I want to watch tennis tomorrow at 6pm",
+            "Not tennis tomorrow at 6pm",
+        ):
+            with self.subTest(message=message):
+                bot, _ = converse(["my name is Sam"])
+                self.assertFalse(bot._implicit_booking_request(message))
 
 
 if __name__ == "__main__":
