@@ -45,8 +45,10 @@ def main():
     writer.writerow([
         "threshold", "margin", "in_scope_n", "correct", "accuracy", "macro_f1",
         "in_scope_rejected_or_ambiguous", "out_of_scope_n", "out_of_scope_rejected",
+        "qa_questions_misrouted",
     ])
     gold = [row["gold_intent"] for row in in_scope]
+    qa_questions = {row["Question"] for row in qa.records}
     for threshold in (0.10, 0.15, 0.20, 0.25, 0.30, 0.35):
         # Change the test matcher only, leaving the saved settings unchanged.
         matcher.threshold = threshold
@@ -60,6 +62,11 @@ def main():
             matcher.predict(row["utterance"]).status != "matched"
             for row in out_of_scope
         )
+        # Count unique QA questions matched or sent for intent clarification.
+        hijacked = sum(
+            matcher.predict(question).status != "unknown"
+            for question in qa_questions
+        )
         macro_f1 = f1_score(
             gold, predicted, labels=labels, average="macro", zero_division=0
         )
@@ -67,7 +74,7 @@ def main():
             f"{threshold:.2f}", matcher.margin, len(in_scope), correct,
             f"{correct / len(in_scope):.6f}", f"{macro_f1:.6f}",
             sum(result.status != "matched" for result in results),
-            len(out_of_scope), rejected,
+            len(out_of_scope), rejected, hijacked,
         ])
 
 
