@@ -216,7 +216,8 @@ class TestBookingCollection(unittest.TestCase):
     def test_explicit_named_month_correction_must_not_use_bare_ordinal(self):
         self.bot.process("Book tennis tomorrow at 6pm for an hour")
         turn = self.bot.process("make it the 20th of December")
-        self.assertIsNone(self.bot.session.frame.slots["date"])
+        self.assertEqual(self.bot.session.frame.slots["date"], "2026-11-17")
+        self.assertEqual(self.bot.session.required_repair, "date")
         self.assertEqual(self.bot.session.pending_question.expected, "date")
         self.assertIn("14 days", turn.response)
 
@@ -224,7 +225,8 @@ class TestBookingCollection(unittest.TestCase):
         self.bot.process("Book tennis tomorrow at 6pm for an hour")
         turn = self.bot.process("make it 8")
         self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
-        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "18:00")
+        self.assertEqual(self.bot.session.required_repair, "start_time")
         self.assertEqual(self.bot.session.pending_question.expected, "start_time")
         self.assertIn("8am", turn.response)
         self.assertIn("8pm", turn.response)
@@ -233,7 +235,8 @@ class TestBookingCollection(unittest.TestCase):
         self.bot.process("Book tennis tomorrow at 6pm for an hour")
         turn = self.bot.process("make it an hour or two")
         self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
-        self.assertIsNone(self.bot.session.frame.slots["duration"])
+        self.assertEqual(self.bot.session.frame.slots["duration"], 60)
+        self.assertEqual(self.bot.session.required_repair, "duration")
         self.assertEqual(self.bot.session.pending_question.expected, "duration")
         self.assertIn("1 or 2 hours", turn.response)
 
@@ -327,7 +330,8 @@ class TestBookingCollection(unittest.TestCase):
         turn = self.bot.process("at 8")
 
         self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
-        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        self.assertEqual(self.bot.session.frame.slots["start_time"], original)
+        self.assertEqual(self.bot.session.required_repair, "start_time")
         self.assertEqual(self.bot.session.pending_question.expected, "start_time")
         self.assertIn("8am", turn.response)
         self.assertIn("8pm", turn.response)

@@ -102,7 +102,9 @@ class TestBookingConfirmation(unittest.TestCase):
     def test_ambiguous_time_correction_cannot_commit_stale_time(self):
         self.start()
         turn = self.bot.process("at 8")
-        self.assertIsNone(self.bot.session.frame.slots["start_time"])
+        # The old time stays in the draft but cannot be confirmed yet.
+        self.assertEqual(self.bot.session.frame.slots["start_time"], "18:00")
+        self.assertEqual(self.bot.session.required_repair, "start_time")
         self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
         self.assertEqual(self.service.list_bookings("Alex"), ())
         self.bot.process("yes")

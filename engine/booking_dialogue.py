@@ -9,7 +9,10 @@ from engine.booking_validator import (
 )
 from engine.uk_clock import to_uk_time
 from engine.entity_extractor import ExtractionResult, extract_entities, time_period
-from engine.booking_nlg import SPORT_PROMPT, booking_summary, understood_details, readable_time, readable_date
+from engine.booking_nlg import (
+    SPORT_PROMPT, booking_summary, readable_date, readable_duration, readable_time,
+    understood_details,
+)
 from engine.session import BookingFrame, DialoguePhase, PendingQuestion, SessionState
 
 
@@ -152,6 +155,48 @@ def _validate_slots(frame: BookingFrame, now: datetime) -> str:
     return validation_notice
 
 
+def _restore_cleared_slots(frame: BookingFrame, previous: dict, now: datetime) -> list[str]:
+    """Put back valid details that an unusable change removed.
+
+    A value is restored only if the whole draft is still valid with it.
+    For example, a new 9pm start can make an old 2-hour length invalid.
+    """
+    restored = []
+    for slot in SLOT_ORDER:
+        if frame.slots[slot] is not None or previous[slot] is None:
+            continue
+        trial = BookingFrame(slots={**frame.slots, slot: previous[slot]})
+        if not _validate_slots(trial, now):
+            frame.slots[slot] = previous[slot]
+            restored.append(slot)
+    return restored
+
+
+def slot_value(slots: dict, slot: str) -> str:
+    """Show one booking detail in words."""
+    value = slots[slot]
+    if slot == "date":
+        return readable_date(value)
+    if slot == "start_time":
+        return readable_time(value)
+    if slot == "duration":
+        return readable_duration(value)
+    return str(value)
+
+
+SLOT_LABELS = {
+    "sport": "sport",
+    "date": "date",
+    "start_time": "start time",
+    "duration": "duration",
+}
+
+KEEP_PHRASES = {
+    "keep it", "keep that", "keep it the same", "keep the old one",
+    "leave it", "leave it as it is", "no change", "don't change it",
+}
+
+
 def collect_details(
     session: SessionState,
     text: str,
@@ -168,6 +213,13 @@ def collect_details(
         session.frame = frame
 
     previous = dict(frame.slots)
+    repair = session.required_repair
+    if (
+        repair is not None and frame.slots[repair] is not None
+        and text.casefold().strip(" .!?") in KEEP_PHRASES
+    ):
+        # The user chose to keep the detail they were asked to change.
+        session.required_repair = None
     question = session.pending_question
     expecting_time = bool(question and question.kind == "slot" and question.expected == "start_time")
     spoken_period = time_period(text)
@@ -189,7 +241,8 @@ def collect_details(
         text, re.IGNORECASE,
     ) is not None
     # In the confirmation stage, a newly offered value is a correction even
-    # without "make it". An ambiguous correction must clear the old slot.
+    # without "make it". An unclear correction clears the slot here; the old
+    # value is restored after validation and asked about again.
     # The dialogue manager can recognise a question-shaped correction too.
     correcting = force_correction or explicit_correction or (
         session.phase == DialoguePhase.AWAITING_CONFIRMATION
@@ -215,6 +268,12 @@ def collect_details(
 
     if frame.slots["start_time"] is not None:
         frame.time_period = None
+
+    # An invalid or unclear change must not delete a valid detail. Keep the
+    # old value, but ask about it again so 'yes' cannot confirm by accident.
+    restored = _restore_cleared_slots(frame, previous, now)
+    if restored and session.required_repair is None:
+        session.required_repair = restored[0]
 
     changed = frame.slots != previous
     missing = session.required_repair or next((key for key in SLOT_ORDER if frame.slots[key] is None), None)
@@ -311,6 +370,14 @@ def collect_details(
             notice = "I couldn't use that value. "
     if not changed and not result.entities and text.strip() and missing == "start_time":
         notice = "I couldn't recognise a start time. " + notice
+    # Say which old value is still in the draft and how to keep it.
+    kept_notice = keep_hint = ""
+    if missing == session.required_repair and frame.slots[missing] is not None:
+        if not notice and any(entity.slot == missing for entity in result.entities):
+            notice = "I couldn't use that change. "
+        kept = slot_value(frame.slots, missing)
+        kept_notice = f"I've kept the {SLOT_LABELS[missing]} as {kept}. "
+        keep_hint = f" Or say 'keep it' to keep {kept}."
     # Pearl (2017), Designing Voice User Interfaces, ch. 2, Escalating Error.
     # https://www.oreilly.com/library/view/designing-voice-user/9781491955406/ch02.html
     if prior.attempts == 2 and not frame.time_period:
@@ -338,6 +405,6 @@ def collect_details(
         notice += "One more detail: "
 
     return BookingUpdate(
-        response=f"{notice}{prompt}",
+        response=f"{notice}{kept_notice}{prompt}{keep_hint}",
         action="start_booking" if initial else ("fill_slot" if changed else "reprompt"),
     )
