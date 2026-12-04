@@ -20,5 +20,10 @@ Open a terminal in the folder containing main.py.
 
    Use a new output folder for each run.
 
+5. Reproduce the threshold sweep and stop-word check
+   python evaluation/threshold_sensitivity.py > evaluation/evidence/threshold_sensitivity_results.csv
+
+   Stop-word results are printed to the terminal (stderr).
+
 No extra libraries are required to run the chatbot.
 Bookings are temporary. Conversation logging is off by default.
