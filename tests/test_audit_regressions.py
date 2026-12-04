@@ -193,7 +193,9 @@ class ModalAndRangeTests(unittest.TestCase):
         for message in ("between 6 and 7pm", "before 7pm", "could it be at 6 to 7pm?"):
             with self.subTest(message=message):
                 bot, _ = converse(DRAFT + [message])
-                self.assertIsNone(bot.session.frame.slots["start_time"])
+                # The old valid time is kept, but must be resolved before booking.
+                self.assertEqual(bot.session.frame.slots["start_time"], "17:00")
+                self.assertEqual(bot.session.required_repair, "start_time")
                 self.assertEqual(bot.session.pending_question.expected, "start_time")
                 bot.process("yes")
                 self.assertFalse(bot.booking_service.list_bookings("Sam"))

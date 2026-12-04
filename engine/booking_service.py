@@ -206,6 +206,39 @@ class BookingService:
         ))
         return tuple(nearby[:limit])
 
+    def check_conflict(
+        self, frame: BookingFrame, *, owner: str | None = None,
+    ) -> BookingResult | None:
+        """Return the reason a valid draft cannot be booked, or None.
+
+        This only reads bookings. It is used before asking for confirmation
+        and again by create_booking.
+        """
+        slots = frame.slots
+        sport = slots["sport"]
+        day = slots["date"]
+        start = slots["start_time"]
+        duration = slots["duration"]
+
+        if owner and self._owner_has_overlap(owner, day, start, duration):
+            return BookingResult(
+                status="owner_overlap",
+                message=(
+                    "You already have a booking that overlaps this time. "
+                    "Please choose another time."
+                ),
+            )
+
+        if not self.find_available(sport, day, start, duration):
+            return BookingResult(
+                status="unavailable",
+                message=(
+                    "All courts for that sport are booked at that time. "
+                    "Please choose another time."
+                ),
+            )
+        return None
+
     def create_booking(self, owner: str, frame: BookingFrame) -> BookingResult:
         """Check the details again and book one court, or change nothing.
 
@@ -227,30 +260,16 @@ class BookingService:
                 issues=issues,
             )
 
+        conflict = self.check_conflict(frame, owner=owner)
+        if conflict is not None:
+            return conflict
+
         slots = frame.slots
         sport = slots["sport"]
         day = slots["date"]
         start = slots["start_time"]
         duration = slots["duration"]
-
-        if self._owner_has_overlap(owner, day, start, duration):
-            return BookingResult(
-                status="owner_overlap",
-                message=(
-                    "You already have a booking that overlaps this time. "
-                    "Please choose another time."
-                ),
-            )
-
         available = self.find_available(sport, day, start, duration)
-        if not available:
-            return BookingResult(
-                status="unavailable",
-                message=(
-                    "All courts for that sport are booked at that time. "
-                    "Please choose another time."
-                ),
-            )
 
         # Store an immutable snapshot, not the caller's mutable booking frame.
         booking = BookingRecord(

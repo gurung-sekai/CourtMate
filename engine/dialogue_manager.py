@@ -11,8 +11,12 @@ from datetime import datetime
 from datetime import timezone
 from engine.uk_clock import to_uk_time
 
-from engine.booking_dialogue import BookingUpdate, collect_details, pending_prompt
-from engine.booking_nlg import SPORT_PROMPT, readable_time, readable_duration
+from engine.booking_dialogue import (
+    SLOT_LABELS, SLOT_ORDER, BookingUpdate, collect_details, pending_prompt, slot_value,
+)
+from engine.booking_nlg import (
+    SPORT_PROMPT, booking_summary, readable_duration, readable_time, understood_details,
+)
 from engine.read_only_bookings import availability_update, view_bookings, is_availability_request, select_time_option
 from engine.booking_service import BookingService
 from engine.cancellation import cancellation_kind
@@ -35,6 +39,25 @@ HELP_PHRASES = {"help", "what can i say", "what can i do", "what can i do next",
 AFFIRMATIONS = {"yes", "yes please", "yeah", "yep", "confirm", "go ahead", "book it"}
 DISCARD_PHRASES = {"discard", "discard draft", "discard booking", "abandon draft"}
 REPEAT_PHRASES = {"book another one", "another court", "same again", "book another court"}
+
+# Plain ways to stop the current draft. They never cancel a confirmed booking.
+DRAFT_CANCEL_PHRASES = {
+    "cancel", "cancel it", "cancel this", "cancel that", "cancel draft",
+    "cancel the draft", "cancel my draft", "cancel please", "please cancel",
+    "stop", "stop it", "stop this", "stop booking", "forget it",
+    "forget about it", "forget that", "don't book it", "do not book it",
+}
+KEEP_DRAFT_PHRASES = {"no", "nope", "no thanks", "keep it", "keep the draft", "keep my draft"}
+
+# Questions about the booking in progress, e.g. "what have I got so far?".
+DRAFT_QUERY = re.compile(
+    r"what (?:have i got|have i given you|did i ask for|have i asked for"
+    r"|do you have|have you got)(?: so far)?"
+    r"|what(?:'s| is) (?:in )?(?:my|the) (?:current )?(?:draft|booking draft|booking so far)"
+    r"|what(?:'s| is| have i got) so far"
+    r"|(?:show|tell|remind)(?: me)?(?: of)? (?:my|the) (?:current )?(?:draft|booking draft)"
+    r"|where are we(?: up to)?|my draft|current draft"
+)
 
 # An ordinal without an active question must never be answered by general QA.
 CONTEXT_REFERENCE = re.compile(
@@ -177,6 +200,8 @@ class DialogueManager:
 
     def _question_prompt(self, question: PendingQuestion) -> str:
         """Repeat the question waiting for an answer."""
+        if question.on_resolve == "confirm_discard":
+            return "Reply 'yes' to discard your draft, or 'no' to keep it."
         if question.kind == "choice":
             return self._choice_prompt(question)
         frame = self.session.frame
@@ -287,7 +312,140 @@ class DialogueManager:
         )
 
     def _availability_update(self, update: BookingUpdate) -> BookingUpdate:
-        return availability_update(self.session, self.booking_service, update)
+        """Add availability details, then check a finished draft for conflicts."""
+        update = availability_update(self.session, self.booking_service, update)
+        return self._check_draft_conflict(update)
+
+    def _conflict_reply(self, reason: str) -> str:
+        """Explain a booking conflict and offer up to three free times."""
+        frame = self.session.frame
+        assert frame is not None
+        slots = frame.slots
+        # A conflict must not change the draft. The user picks a new time.
+        alternatives = self.booking_service.suggest_alternative_times(
+            slots["sport"], slots["date"], slots["start_time"],
+            slots["duration"], owner=self.session.name,
+        )
+        frame.offered_alternatives = alternatives
+        if alternatives:
+            choices = ", ".join(
+                f"{index}. {readable_time(time)}"
+                for index, time in enumerate(alternatives, start=1)
+            )
+            guidance = (
+                f" Available times on the same date are {choices}. "
+                "Reply 'first', 'second', or 'third' to change the draft. "
+                "You will still need to confirm with 'yes'."
+            )
+        else:
+            guidance = (
+                " No other times are available on that date. "
+                "Please choose a different date or time."
+            )
+        return (
+            reason + guidance + " No booking has been made. "
+            "Type 'start over' to discard this draft."
+        )
+
+    def _check_draft_conflict(self, update: BookingUpdate) -> BookingUpdate:
+        """Check a finished draft before asking the user to confirm it.
+
+        This is an early warning only. The booking service checks again
+        when the user says 'yes'.
+        """
+        frame = self.session.frame
+        if (
+            frame is None or frame.task != "BOOK"
+            or self.session.phase != DialoguePhase.AWAITING_CONFIRMATION
+        ):
+            return update
+        conflict = self.booking_service.check_conflict(frame, owner=self.session.name)
+        if conflict is None:
+            return update
+        summary = booking_summary(frame.slots)
+        return BookingUpdate(
+            f"{summary[0].upper()}{summary[1:]} is not available. "
+            + self._conflict_reply(conflict.message),
+            "booking_unavailable",
+        )
+
+    def _cancel_draft(self, message: str) -> DialogueTurn:
+        """Stop the current draft. Confirmed bookings are never changed."""
+        frame = self.session.frame
+        question = self.session.pending_question
+        kept = (
+            " Your confirmed bookings are unchanged."
+            if self.session.confirmed_booking_ids else ""
+        )
+        interpretation = Interpretation(text=message, kind="intent", intent="BOOK")
+
+        if frame is None:
+            self._clear_task()
+            return DialogueTurn(
+                "There's no booking draft to cancel." + kept
+                + (" " + CANCELLATION_UNAVAILABLE.strip() if kept else " How can I help?"),
+                interpretation, "reset_context",
+            )
+
+        # A finished draft took several turns to build, so check first.
+        complete = all(value is not None for value in frame.slots.values())
+        asked = question is not None and question.on_resolve == "confirm_discard"
+        if complete and not asked:
+            if question is not None and question.kind == "choice":
+                question = self.session.suspended_question
+            self.session.suspended_question = question
+            self.session.pending_question = PendingQuestion(
+                kind="choice", expected=("ABANDON_DRAFT", "KEEP_DRAFT"),
+                on_resolve="confirm_discard",
+            )
+            return DialogueTurn(
+                f"Discard your draft for {booking_summary(frame.slots)}? "
+                "Reply 'yes' to discard it, or 'no' to keep it. No booking has been made.",
+                interpretation, "clarify_discard",
+            )
+
+        self._clear_task()
+        return DialogueTurn(
+            "Okay, I've discarded your draft. No booking was made." + kept,
+            interpretation, "abandon_booking",
+        )
+
+    def _draft_status(self, message: str) -> DialogueTurn:
+        """Describe the booking in progress without changing it."""
+        frame = self.session.frame
+        question = self.session.pending_question
+        if frame is None:
+            reply = "You don't have a booking draft in progress."
+            reply += (
+                " Say 'show my bookings' to see your confirmed bookings."
+                if self.session.confirmed_booking_ids
+                else " Say 'book a court' to start one."
+            )
+        else:
+            missing = [SLOT_LABELS[slot] for slot in SLOT_ORDER if frame.slots[slot] is None]
+            if not missing:
+                reply = f"Your draft so far: {booking_summary(frame.slots)}."
+            else:
+                known = understood_details(frame.slots) or "no details yet"
+                needed = (
+                    missing[0] if len(missing) == 1
+                    else ", ".join(missing[:-1]) + " and " + missing[-1]
+                )
+                reply = f"Your draft so far: {known}. Still needed: {needed}."
+            repair = self.session.required_repair
+            if repair is not None and frame.slots[repair] is not None:
+                reply += (
+                    f" You asked to change the {SLOT_LABELS[repair]}; "
+                    f"say 'keep it' to keep {slot_value(frame.slots, repair)}."
+                )
+            reply += " No booking has been made."
+        if question is not None:
+            reply += "\n" + self._question_prompt(question)
+        return DialogueTurn(
+            reply,
+            Interpretation(text=message, kind="intent", intent="BOOK"),
+            "draft_status",
+        )
 
     def _explicit_booking_request(self, message: str) -> bool:
         """Recognise direct booking requests before intent matching."""
@@ -461,10 +619,16 @@ class DialogueManager:
                 action="reprompt",
             )
         task = self.session.frame.task if self.session.frame else "BOOK"
+        # 'yes' cannot confirm while a requested change is still unresolved.
+        repair = self.session.required_repair
+        unresolved = (
+            command in AFFIRMATIONS and repair is not None
+            and frame is not None and frame.slots[repair] is not None
+        )
         update = collect_details(self.session, message, now=self.clock())
         update = self._availability_update(update)
         return DialogueTurn(
-            response=update.response,
+            response=("I haven't booked anything yet. " if unresolved else "") + update.response,
             interpretation=Interpretation(text=message, kind="intent", intent=task),
             action=update.action,
         )
@@ -527,42 +691,19 @@ class DialogueManager:
                 bad_field = result.issues[0].field
                 if bad_field in frame.slots:
                     frame.slots[bad_field] = None
-                update = collect_details(self.session, "", now=self.clock())
+                update = self._check_draft_conflict(
+                    collect_details(self.session, "", now=self.clock())
+                )
                 return DialogueTurn(
                     response=result.message + " " + update.response,
                     interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                     action="booking_invalid",
                 )
 
-            # A conflict must not change or save the draft automatically.
-            # Offer up to three free times that the user can choose from.
-            slots = frame.slots
-            alternatives = self.booking_service.suggest_alternative_times(
-                slots["sport"], slots["date"], slots["start_time"],
-                slots["duration"], owner=self.session.name,
-            )
-            frame.offered_alternatives = alternatives
-            if alternatives:
-                choices = ", ".join(
-                    f"{index}. {readable_time(time)}"
-                    for index, time in enumerate(alternatives, start=1)
-                )
-                guidance = (
-                    f" Available times on the same date are {choices}. "
-                    "Reply 'first', 'second', or 'third' to change the draft. "
-                    "You will still need to confirm with 'yes'."
-                )
-            else:
-                guidance = (
-                    " No other times are available on that date. "
-                    "Please choose a different date or time."
-                )
+            # The final check can still find a conflict, e.g. a court taken
+            # after the draft was shown. Offer free times instead.
             return DialogueTurn(
-                response=(
-                    result.message + guidance
-                    + " No booking has been made. "
-                    "Type 'start over' to discard this draft."
-                ),
+                response=self._conflict_reply(result.message),
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                 action="booking_unavailable",
             )
@@ -585,9 +726,9 @@ class DialogueManager:
                     )
                 chosen_time = frame.offered_alternatives[selection]
                 # This updates the draft, but does not reserve a court.
-                update = collect_details(
+                update = self._check_draft_conflict(collect_details(
                     self.session, f"change to {chosen_time}", now=self.clock()
-                )
+                ))
                 return DialogueTurn(
                     response=f"Option {selection + 1} is {readable_time(chosen_time)}. {update.response}",
                     interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
@@ -659,10 +800,10 @@ class DialogueManager:
         # correction, not consent. Slot collection validates it again.
         if extraction.entities:
             before = dict(self.session.frame.slots) if self.session.frame else {}
-            update = collect_details(
+            update = self._check_draft_conflict(collect_details(
                 self.session, message, now=self.clock(),
                 force_correction=is_correction,
-            )
+            ))
             needs_clarification = self.session.phase == DialoguePhase.COLLECTING
             unchanged = self.session.frame is not None and self.session.frame.slots == before
             prefix = (
@@ -696,6 +837,27 @@ class DialogueManager:
         assert question is not None
 
         # 1. Resolve an outstanding decision about abandoning or switching tasks.
+        if question.on_resolve == "confirm_discard":
+            command = message.casefold().strip(" .!?")
+            if command in AFFIRMATIONS and not message.endswith("?"):
+                return self._cancel_draft(message)
+            if command in KEEP_DRAFT_PHRASES:
+                previous = self.session.suspended_question
+                self.session.pending_question = previous
+                self.session.suspended_question = None
+                return DialogueTurn(
+                    "Okay, your draft is unchanged. "
+                    + (self._question_prompt(previous) if previous else ""),
+                    Interpretation(text=message, kind="intent", intent="BOOK"),
+                    "keep_draft",
+                )
+            question.attempts += 1
+            return DialogueTurn(
+                "I haven't changed anything. " + self._question_prompt(question),
+                Interpretation(text=message, kind="unknown"),
+                "reprompt",
+            )
+
         if question.on_resolve == "resolve_task_switch":
             selected = self._chosen_intent(message, question)
 
@@ -903,6 +1065,17 @@ class DialogueManager:
                 interpretation=Interpretation(text=message, kind="intent", intent="HELP"),
                 action="intent_response",
             )
+
+        # Plain stop words end a draft. Checked before pending answers so that
+        # "stop" is never read as a slot value or a confirmation.
+        if command in DRAFT_CANCEL_PHRASES:
+            self.session.awaiting_name = False
+            return self._cancel_draft(message)
+
+        # Context tracking: describe the draft without changing it.
+        if DRAFT_QUERY.fullmatch(command):
+            self.session.awaiting_name = False
+            return self._draft_status(message)
 
         # A quantity greater than one is outside the single-court transaction
         # model. Do not silently collapse it into a one-court reservation.
