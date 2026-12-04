@@ -14,6 +14,11 @@ from engine.qa_retriever import QARetriever
 def main(log_path: str | Path | None = None, *, participant_id: str | None = None) -> None:
     """Start a chat with CourtMate."""
 
+    # Redirected Windows stdout may use a legacy encoding (e.g. cp1252).
+    # Preserve the stream encoding but replace unsupported QA characters.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
     project_folder = Path(__file__).resolve().parent
 
     dataset_file = (
