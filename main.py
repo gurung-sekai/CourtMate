@@ -23,7 +23,7 @@ def main(log_path: str | Path | None = None, *, participant_id: str | None = Non
     qa_retriever = QARetriever(dataset_file)
     matcher = build_matcher(project_folder, qa_retriever)
 
-    # The dialogue manager owns the conversation state.
+    # Manage the conversation state.
     manager = DialogueManager(matcher, qa_retriever)
     manager.session.awaiting_name = True
     # Logging is enabled only when a path is provided.
@@ -44,10 +44,10 @@ def main(log_path: str | Path | None = None, *, participant_id: str | None = Non
             print("\nCourtMate: Goodbye!")
             break
 
-        # Let the dialogue manager decide how to respond.
+        # Process the user message.
         turn = manager.process(message)
 
-        # Record the interpretation and resulting session state.
+        # Log the turn and session state.
         if logger is not None:
             logger.log(turn, manager.session)
 
@@ -59,8 +59,7 @@ def main(log_path: str | Path | None = None, *, participant_id: str | None = Non
 
 
 if __name__ == "__main__":
-    # Redirected Windows stdout may use cp1252; preserve its encoding but
-    # replace unsupported characters instead of crashing on Unicode QA text.
+    # Replace unsupported characters in Windows terminal output.
     sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(
         description="CourtMate command-line chatbot"

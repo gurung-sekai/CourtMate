@@ -20,7 +20,7 @@ class BookingFrame:
     task: str = "BOOK"
     # Available times offered after a booking conflict.
     offered_alternatives: tuple[str, ...] = ()
-    # A period is a constraint, not an exact start time. It belongs to this draft.
+    # Store a time period separately from the exact start time.
     time_period: str | None = None
     slots: dict[str, str | int | None] = field(
         default_factory=lambda: {
@@ -61,7 +61,7 @@ class SessionState:
 
     name: str | None = None
     awaiting_name: bool = False
-    # References of bookings created through this conversation, not merely matching a name.
+    # Track bookings made in this session, not just bookings with the same name.
     confirmed_booking_ids: list[str] = field(default_factory=list)
     phase: DialoguePhase = DialoguePhase.IDLE
     frame: BookingFrame | None = None

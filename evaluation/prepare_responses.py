@@ -20,7 +20,7 @@ def prepare(input_path: Path, output_path: Path) -> int:
         if "participant_id" not in columns:
             raise ValueError("Export must include a participant_id column.")
 
-        # Find P-codes at the start of each form question title.
+        # Read P-codes from the question titles.
         prompt_columns = {}
         for title in columns:
             match = re.match(r"^(P\d{2})(?:\b|\s|[-—:])", title.strip())
@@ -44,8 +44,8 @@ def prepare(input_path: Path, output_path: Path) -> int:
                 raise ValueError("Participant code appears in more than one form submission.")
             participant_ids.add(participant)
 
-            # Consent is checked in the approved form before responses export.
-            # Do not include form account or timestamp columns in this output.
+            # Consent is checked in the approved form before export.
+            # Exclude account details and timestamps.
             for prompt in PROMPTS:
                 answer = (record.get(prompt_columns[prompt]) or "").strip()
                 if answer:

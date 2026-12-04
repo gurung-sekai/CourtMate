@@ -41,17 +41,17 @@ class QARetriever:
         if not self.records:
             raise ValueError("No valid questions were found.")
 
-        # 0.55 is a hand-set development heuristic, not a measured optimum.
-        # Calibrate using development data before the held-out evaluation.
+        # The 0.55 threshold is a development heuristic.
+        # Tune on development data before independent testing.
         self.threshold = threshold
 
-        # Build a TF-IDF index from the dataset questions.
+        # Build a TF-IDF index of the questions.
         questions = [row["Question"] for row in self.records]
 
         self.vectoriser = TfidfVectoriser()
         self.vectoriser.fit(questions)
 
-        # Store the vectors so they are not recalculated each search.
+        # Reuse cached question vectors.
         self.question_vectors = self.vectoriser.transform(questions)
 
     def search(self, query: str) -> QAResult | None:
@@ -69,7 +69,7 @@ class QARetriever:
         best_score = 0.0
 
         # COMP3074 Lab 1, Task 8: question answering via similarity retrieval.
-        # Compare the input against every question in the dataset.
+        # Compare the input with all dataset questions.
         for index, vector in enumerate(self.question_vectors):
             score = self.vectoriser.cosine_similarity(
                 query_vector, vector
@@ -80,14 +80,14 @@ class QARetriever:
                 best_score = score
 
             elif score == best_score and best_index is not None:
-                # Prefer a more detailed answer for duplicate questions.
+                # Prefer the longer answer for duplicate questions.
                 current_answer = self.records[index]["Answer"]
                 previous_answer = self.records[best_index]["Answer"]
 
                 if len(current_answer) > len(previous_answer):
                     best_index = index
 
-        # Do not return an answer if no suitable match was found.
+        # Reject weak matches.
         if best_index is None or best_score < self.threshold:
             return None
 

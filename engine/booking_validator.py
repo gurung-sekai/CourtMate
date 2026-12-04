@@ -21,7 +21,7 @@ class BookingPolicy:
     allowed_durations: tuple[int, ...] = (60, 120)
 
 
-# One policy is shared by draft collection and the booking service.
+# Use the same rules for drafts and bookings.
 DEFAULT_BOOKING_POLICY = BookingPolicy(
     allowed_sports=frozenset({"badminton", "tennis"})
 )
@@ -54,7 +54,7 @@ def validate_booking(
 
     sport = frame.slots.get("sport")
 
-    # Check 1: Has the user provided a sport?
+    # Check for a sport.
     if sport is None or sport == "":
         issues.append(
             ValidationIssue(
@@ -64,7 +64,7 @@ def validate_booking(
             )
         )
 
-    # Check 2: Does the sports centre support it?
+    # Check supported sports.
     elif sport not in policy.allowed_sports:
         supported = sorted(policy.allowed_sports)
         if not supported:
@@ -94,7 +94,7 @@ def validate_date(
 ) -> tuple[ValidationIssue, ...]:
     """Check whether the date is allowed."""
 
-    # 1. Check whether a date was supplied.
+    # Check for a date.
     if value is None or value == "":
         return (
             ValidationIssue(
@@ -104,7 +104,7 @@ def validate_date(
             ),
         )
 
-    # 2. Check that the value is a valid ISO date.
+    # Check ISO date format.
     try:
         if not isinstance(value, str):
             raise ValueError("Expected a date string.")
@@ -123,7 +123,7 @@ def validate_date(
             ),
         )
 
-    # 3. Reject dates that have already passed.
+    # Reject past dates.
     if booking_date < today:
         return (
             ValidationIssue(
@@ -133,7 +133,7 @@ def validate_date(
             ),
         )
 
-    # 4. Check the advance-booking window.
+    # Check the booking window.
     days_ahead = (booking_date - today).days
 
     if days_ahead > policy.max_advance_days:
@@ -148,7 +148,6 @@ def validate_date(
             ),
         )
 
-    # 5. The date is valid.
     return ()
 
 def validate_start_time(
@@ -160,7 +159,7 @@ def validate_start_time(
 ) -> tuple[ValidationIssue, ...]:
     """Check whether the start time is allowed."""
 
-    # 1. Check whether a start time was supplied.
+    # Check for a start time.
     if value is None or value == "":
         return (
             ValidationIssue(
@@ -170,7 +169,7 @@ def validate_start_time(
             ),
         )
 
-    # 2. Validate the canonical HH:MM format.
+    # Check HH:MM format.
     if (
         not isinstance(value, str)
         or re.fullmatch(r"\d{2}:\d{2}", value) is None
@@ -182,7 +181,7 @@ def validate_start_time(
     except ValueError:
         return (INVALID_START_TIME,)
 
-    # 3. Check the centre's opening hours.
+    # Check opening hours.
     if not (
         policy.opening_time <= start_time < policy.closing_time
     ):
@@ -199,7 +198,7 @@ def validate_start_time(
             ),
         )
 
-    # 4. Compare against the centre's local time, not the caller's zone.
+    # Use the centre's local time.
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")
 
@@ -216,7 +215,7 @@ def validate_start_time(
                 ),
             )
 
-    # Policy: reservations begin on the hour, not at half-hour times.
+    # Bookings start on the hour.
     if start_time.minute != 0:
         return (
             ValidationIssue(
@@ -226,7 +225,6 @@ def validate_start_time(
             ),
         )
 
-    # 5. The start time is valid.
     return ()
 
 
@@ -250,7 +248,7 @@ def validate_duration(
         return (ValidationIssue("duration", "unsupported_duration",
                                 "Bookings are 1 or 2 hours."),)
 
-    # Standalone validation cannot check a finishing time without a valid start.
+    # Check the finish time only when the start is valid.
     if not isinstance(start_time, str) or not re.fullmatch(r"\d{2}:\d{2}", start_time):
         return ()
     try:
@@ -299,7 +297,7 @@ def validate_complete_booking(
         issues.append(ValidationIssue(
             "start_time", "missing_start_time", "Please provide a booking start time."
         ))
-    # Date format errors should be repaired before checking relative times.
+    # Fix date format errors before checking times.
 
     issues.extend(validate_duration(
         slots.get("duration"), start_time=start, policy=policy,

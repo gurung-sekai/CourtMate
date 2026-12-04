@@ -30,7 +30,7 @@ def respond(
     """Choose a reply for the recognised intent."""
 
     if intent == "GREETING":
-        # The session clock enables time-aware personalisation (Conv Design Lab 2.3).
+        # Use the session clock for greetings (Conv Design Lab 2.3).
         greeting = (
             "Good morning" if hour is not None and 5 <= hour < 12 else
             "Good afternoon" if hour is not None and 12 <= hour < 18 else

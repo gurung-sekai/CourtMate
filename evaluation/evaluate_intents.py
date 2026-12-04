@@ -47,7 +47,7 @@ def main():
     intents = root / "domain/intents.json"
     corpus = root / "data/COMP3074-CW1-Dataset.csv"
 
-    # Protect previous results and check the labelled cases before evaluating.
+    # Validate the cases and avoid overwriting results.
     if out.exists():
         raise FileExistsError(f"{out} already exists; preserve previous results.")
     delimiter = "\t" if cases.suffix.lower() == ".tsv" else ","
@@ -83,8 +83,8 @@ def main():
     counts = Counter(matcher.labels)
     majority = sorted(counts, key=lambda label: (-counts[label], label))[0]
 
-    # Original experiment: use identical TF-IDF features, L2-normalised
-    # to mirror cosine similarity. Fit only on labelled intent examples.
+    # Use the same L2-normalised TF-IDF features for comparison.
+    # Train only on labelled intent examples.
     vectoriser = TfidfVectoriser().fit(
         matcher.examples,
         background_documents=[row["Question"] for row in qa.records],
@@ -129,7 +129,7 @@ def main():
         "metrics": {},
     }
 
-    # Score the ten known labels; rejected predictions count as errors.
+    # Count rejected predictions as errors for the ten known intents.
     out.mkdir(parents=True, exist_ok=False)
     for name, predicted in predictions.items():
         matrix_labels = labels + sorted(set(predicted) - set(labels))
@@ -151,7 +151,7 @@ def main():
                 [[label, *row] for label, row in zip(matrix_labels, matrix)]
             )
 
-    # Export predictions so each reported score can be checked independently.
+    # Save predictions for checking the scores.
     with (out / "predictions.csv").open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow([
@@ -165,7 +165,7 @@ def main():
                 raw[index].status, raw[index].score,
             ])
 
-    # Measure rejection on the separate out-of-scope cases.
+    # Measure rejection on out-of-scope cases.
     outside = [row["utterance"] for row in rows if row["gold_intent"] == "OUT_OF_SCOPE"]
     report["out_of_scope"] = {
         "n": len(outside),

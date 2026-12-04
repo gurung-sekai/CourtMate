@@ -12,7 +12,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-# Load the selected checkout, including its own booking service and QA data.
+# Load the selected checkout and its data.
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--root", type=Path, default=Path.cwd())
 parser.add_argument("--out", type=Path)
@@ -25,7 +25,7 @@ qa = QARetriever(root / "data/COMP3074-CW1-Dataset.csv")
 matcher = build_matcher(root, qa)
 clock = lambda: datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
 
-# Repeat all six task orders twice with fixed wording variations.
+# Run all six task orders twice with fixed variations.
 orders = ["123", "231", "312", "132", "213", "321"] * 2
 phrases = {
     1: [
@@ -76,7 +76,7 @@ logs = []
 
 for i, order in enumerate(orders):
     for t in map(int, order):
-        # Start each scenario with a fresh inventory and session.
+        # Reset the inventory and session for each scenario.
         service = prepare(t, clock)
         bot = DialogueManager(matcher, qa, clock=clock, booking_service=service)
         bot.session.awaiting_name = True
@@ -121,7 +121,7 @@ for i, order in enumerate(orders):
         send("My name is " + name)
         send(phrases[t][i])
 
-        # Repair missing or incorrect slots, at most five times per scenario.
+        # Allow up to five attempts to repair slots.
         for _ in range(5):
             slots = bot.session.frame.slots if bot.session.frame else {}
             if all(slots.get(k) == v for k, v in expected.items()):
@@ -144,7 +144,7 @@ for i, order in enumerate(orders):
             send(msg)
             repairs += 1
 
-        # Task 3 interrupts the booking with a QA question and a correction.
+        # Task 3 includes a QA detour and a correction.
         if t == 3:
             send("What is the difference between stocks and bonds?")
             send([
@@ -162,7 +162,7 @@ for i, order in enumerate(orders):
             send("8pm")
             send("yes")
 
-        # Check actual stored reservations as well as task-specific behaviour.
+        # Check saved bookings and task behaviour.
         records = service.list_bookings(name)
         rec = records[-1] if records else None
         correct = bool(
@@ -194,7 +194,7 @@ def summary(group):
     }
 
 
-# Retain the original output schema for reproducible comparisons.
+# Keep the output format consistent across runs.
 metrics = {
     "overall": summary(rows),
     "tasks": {

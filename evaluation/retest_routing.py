@@ -19,14 +19,14 @@ def main():
     from engine.matcher_factory import build_matcher
     from engine.qa_retriever import QARetriever
     from engine.dialogue_manager import DialogueManager
-    # Use the selected checkout's own QA index and intent configuration.
+    # Use the QA index and intents from the selected checkout.
     qa = QARetriever(root / "data/COMP3074-CW1-Dataset.csv")
     matcher = build_matcher(root, qa)
     labels = sorted(set(matcher.labels))
     clock = lambda: datetime(2026, 11, 25, 14, tzinfo=timezone.utc)
     with Path(__file__).with_name("routing_dev_v1.tsv").open(encoding="utf-8", newline="") as f:
         cases = list(csv.DictReader(f, delimiter="\t"))
-    # Record the raw classifier and the dialogue manager's final routing.
+    # Record raw intent predictions and final routing.
     rows = []
     for case in cases:
         msg = case["utterance"]
@@ -51,7 +51,7 @@ def main():
         ))
 
     def score(group, col, targets):
-        # Compute macro-F1 across the supplied label set, including zero scores.
+        # Include zero scores when calculating macro-F1.
         correct = sum(r["gold_intent"] == r[col] for r in group)
         f1 = []
         for label in targets:
@@ -66,7 +66,7 @@ def main():
             "macro_f1": sum(f1) / len(f1),
         }
 
-    # Separate known intents from requests beyond the supported domain.
+    # Report known and out-of-scope requests separately.
     inside = [r for r in rows if r["gold_intent"] in labels]
     oos = [r for r in rows if r["gold_intent"] == "OUT_OF_SCOPE"]
     metrics = {

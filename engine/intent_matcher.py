@@ -55,14 +55,13 @@ class IntentMatcher:
             self.examples, background_documents=background_questions
         )
 
-        # 0.20 rejects weak coverage-weighted similarities; 0.05 identifies
-        # near-ties between different intent labels. These are initial heuristic
-        # settings, not calibrated probabilities. Evaluate tuning on development
-        # data; an independent test set is needed to establish generalisation.
+        # Reject scores below 0.20; treat label gaps below 0.05 as ambiguous.
+        # These are development heuristics, not probabilities.
+        # Use independent test data to assess generalisation.
         self.threshold = threshold
         self.margin = margin
 
-        # Coverage must count only words learned from actual intent examples.
+        # Count coverage only from intent-training words.
         self.known_words = {
             term
             for example in self.examples
@@ -82,9 +81,8 @@ class IntentMatcher:
             for term in self.vectoriser._terms(text)
             if " " not in term
         }
-        # CourtMate-specific heuristic: weight similarity by known-token coverage.
-        # Penalise a tiny overlap with known intent vocabulary: a long unrelated
-        # QA question containing "book" should not be a confident booking intent.
+        # CourtMate heuristic: weight similarity by known-word coverage.
+        # Reduce scores for unrelated questions with a few matching words.
         coverage = (
             len(words & self.known_words) / len(words)
             if words else 0.0
@@ -92,8 +90,8 @@ class IntentMatcher:
 
         # COMP3074 Lab 1 and Lecture 6 (Text Classification): similarity-based intent matching.
         matches = self.vectoriser.search(text, top_k=len(self.examples))
-        # Compare the best example per label, not the top two examples overall;
-        # two paraphrases of the same intent should not create a false ambiguity.
+        # Compare the best score per intent, not per example.
+        # Two examples of the same intent are not ambiguous.
         best_matches: dict[str, tuple[float, int]] = {}
 
         for index, similarity in matches:

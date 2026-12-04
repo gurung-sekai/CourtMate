@@ -40,7 +40,7 @@ AFFIRMATIONS = {"yes", "yes please", "yeah", "yep", "confirm", "go ahead", "book
 DISCARD_PHRASES = {"discard", "discard draft", "discard booking", "abandon draft"}
 REPEAT_PHRASES = {"book another one", "another court", "same again", "book another court"}
 
-# Plain ways to stop the current draft. They never cancel a confirmed booking.
+# Stop the draft without changing confirmed bookings.
 DRAFT_CANCEL_PHRASES = {
     "cancel", "cancel it", "cancel this", "cancel that", "cancel draft",
     "cancel the draft", "cancel my draft", "cancel please", "please cancel",
@@ -49,7 +49,7 @@ DRAFT_CANCEL_PHRASES = {
 }
 KEEP_DRAFT_PHRASES = {"no", "nope", "no thanks", "keep it", "keep the draft", "keep my draft"}
 
-# Questions about the booking in progress, e.g. "what have I got so far?".
+# Match questions about the current draft.
 DRAFT_QUERY = re.compile(
     r"what (?:have i got|have i given you|did i ask for|have i asked for"
     r"|do you have|have you got)(?: so far)?"
@@ -59,7 +59,7 @@ DRAFT_QUERY = re.compile(
     r"|where are we(?: up to)?|my draft|current draft"
 )
 
-# An ordinal without an active question must never be answered by general QA.
+# Do not send stray option numbers to QA.
 CONTEXT_REFERENCE = re.compile(
     r"(?:the\s+)?(?:first|second|third|last)(?:\s+(?:one|option))?",
     re.IGNORECASE,
@@ -123,8 +123,8 @@ class DialogueManager:
         self.matcher = matcher
         self.qa_retriever = qa_retriever
         self.clock = clock or (lambda: to_uk_time(datetime.now(timezone.utc)))
-        # One service is shared across this conversation's booking turns.
-        # Tests can provide a shared service to simulate an occupied court.
+        # Share the booking service throughout the chat.
+        # Tests can share it to simulate occupied courts.
         self.booking_service = (
             booking_service if booking_service is not None
             else BookingService(clock=self.clock)
@@ -215,8 +215,7 @@ class DialogueManager:
         name = extract_name(message, awaiting_name=self.session.awaiting_name,
                             known_name=self.session.name)
         if not name and self.session.awaiting_name and self.session.name is None:
-            # A short reply is identity only in this context and only when the
-            # ordinary matcher does not recognise a command or social intent.
+            # Accept a bare name only when no command or social intent matches.
             candidate = bare_name(message)
             if (candidate and message.casefold().strip(" .!?") not in AFFIRMATIONS | {"no"}
                     and self.matcher.predict(message).status == "unknown"
@@ -287,8 +286,8 @@ class DialogueManager:
                 response_key=result.response_key,
                 hour=self.clock().hour if result.intent == "GREETING" else None,
             )
-            # A confident new intent escapes an ambiguous top-level choice.
-            # During a booking, a digression still preserves the draft.
+            # A clear new intent can resolve a top-level choice.
+            # Keep the draft during a detour.
             if question.kind == "choice" and self.session.frame is None:
                 self.session.pending_question = None
                 reminder = ""
@@ -321,7 +320,7 @@ class DialogueManager:
         frame = self.session.frame
         assert frame is not None
         slots = frame.slots
-        # A conflict must not change the draft. The user picks a new time.
+        # Offer alternatives without changing the draft.
         alternatives = self.booking_service.suggest_alternative_times(
             slots["sport"], slots["date"], slots["start_time"],
             slots["duration"], owner=self.session.name,
@@ -387,7 +386,7 @@ class DialogueManager:
                 interpretation, "reset_context",
             )
 
-        # A finished draft took several turns to build, so check first.
+        # Ask before discarding a complete draft.
         complete = all(value is not None for value in frame.slots.values())
         asked = question is not None and question.on_resolve == "confirm_discard"
         if complete and not asked:
@@ -469,8 +468,7 @@ class DialogueManager:
         if not any(entity.slot in {"date", "start_time"} for entity in entities):
             return False
 
-        # Remove recognised slots and the opener. Only booking connectors may
-        # remain, preventing unrelated sports questions from starting a draft.
+        # Allow only booking words after removing the opener and slots.
         remaining = list(message[opener.end():])
         for entity in entities:
             start = max(entity.span[0] - opener.end(), 0)
@@ -496,8 +494,7 @@ class DialogueManager:
         self.session.suspended_question = None
         update = collect_details(self.session, message, now=self.clock(), initial=True)
         update = self._availability_update(update)
-        # Recognise an introduction before a booking request.
-        # Only the leading clause is checked using the existing name rules.
+        # Check the first clause for a name introduction.
         greeting = ""
         if self.session.name is None:
             lead = re.split(r"\s+and\s+", message, maxsplit=1, flags=re.I)[0]
@@ -574,7 +571,7 @@ class DialogueManager:
                     update = self._availability_update(collect_details(
                         self.session, f"{length} minutes", now=self.clock(),
                     ))
-                    # Duration acceptance prepares a draft, not a reservation.
+                    # Accept the duration without making a booking.
                     return DialogueTurn(
                         update.response,
                         Interpretation(text=message, kind="intent", intent="AVAILABILITY"),
@@ -598,8 +595,8 @@ class DialogueManager:
             )
 
         extraction = extract_entities(message, now=self.clock())
-        # A question or an instruction-like digression can be answered without
-        # changing the booking. Do not reinterpret short slot answers as detours.
+        # Answer unrelated questions without changing the draft.
+        # Keep short slot replies in the booking flow.
         if not extraction.entities and len(message.split()) >= 3 and (
             message.endswith("?")
             or message.casefold().startswith(("what ", "what's ", "whats ", "how ", "who ", "who's ", "can ", "could "))
@@ -619,7 +616,7 @@ class DialogueManager:
                 action="reprompt",
             )
         task = self.session.frame.task if self.session.frame else "BOOK"
-        # 'yes' cannot confirm while a requested change is still unresolved.
+        # Block confirmation until the change is resolved.
         repair = self.session.required_repair
         unresolved = (
             command in AFFIRMATIONS and repair is not None
@@ -648,14 +645,13 @@ class DialogueManager:
             )
 
         # COMP3074 Conversational Design Lab, Section 2.1: explicit confirmation.
-        # Only whole-message approval can create a reservation.
-        # A question such as 'yes?' never counts as confirmation.
+        # Only a clear, standalone approval can book a court.
+        # "Yes?" is a question, not approval.
         if command in AFFIRMATIONS and not message.endswith("?"):
             frame = self.session.frame
             assert frame is not None
 
-            # This prototype has no login; a session name is the minimum
-            # identity required for owner conflict checks. Never infer it.
+            # Require a session name for overlap checks; there is no login.
             if not self.session.name:
                 self.session.awaiting_name = True
                 return DialogueTurn(
@@ -668,8 +664,8 @@ class DialogueManager:
                     action="name_required",
                 )
 
-            # All constraints and availability are rechecked at the moment
-            # of confirmation. This is the ONLY dialogue path that creates a booking.
+            # Recheck rules and availability before creating the booking.
+            # This is the only path that creates a booking.
             result = self.booking_service.create_booking(self.session.name, frame)
             if result.success:
                 self.session.confirmed_booking_ids.append(result.booking.booking_id)
@@ -686,8 +682,8 @@ class DialogueManager:
                 )
 
             if result.status == "invalid":
-                # A draft can expire between collection and confirmation.
-                # Clear the invalid value and ask for a replacement.
+                # A draft may expire before confirmation.
+                # Ask for a replacement for the invalid value.
                 bad_field = result.issues[0].field
                 if bad_field in frame.slots:
                     frame.slots[bad_field] = None
@@ -700,15 +696,15 @@ class DialogueManager:
                     action="booking_invalid",
                 )
 
-            # The final check can still find a conflict, e.g. a court taken
-            # after the draft was shown. Offer free times instead.
+            # A court may become unavailable before confirmation.
+            # Offer alternative times.
             return DialogueTurn(
                 response=self._conflict_reply(result.message),
                 interpretation=Interpretation(text=message, kind="intent", intent="BOOK"),
                 action="booking_unavailable",
             )
 
-        # Numbered choices refer only to times we offered for this draft.
+        # Only accept numbers for the options already offered.
         frame = self.session.frame
         if frame is not None and frame.offered_alternatives:
             selection = select_time_option(command, len(frame.offered_alternatives))
@@ -725,7 +721,7 @@ class DialogueManager:
                         action="reprompt",
                     )
                 chosen_time = frame.offered_alternatives[selection]
-                # This updates the draft, but does not reserve a court.
+                # Update the draft without booking.
                 update = self._check_draft_conflict(collect_details(
                     self.session, f"change to {chosen_time}", now=self.clock()
                 ))
@@ -735,16 +731,14 @@ class DialogueManager:
                     action="select_alternative",
                 )
 
-        # Saying a name cannot confirm a booking.
+        # A name is not confirmation.
         name_turn = self._name_turn(message, question, confirming=True)
         if name_turn is not None:
             return name_turn
 
-        # Questions are detours, not consent. Preserve the draft and resume
-        # confirmation after answering a knowledge question.
-        # Question-shaped requests can correct a draft.
-        # Anchor correction cues to avoid treating ordinary knowledge questions
-        # containing a time as requests to change a reservation.
+        # Answer unrelated questions and return to the draft.
+        # Recognise questions that ask to change details.
+        # Do not treat a time in a QA question as a correction.
         extraction = extract_entities(message, now=self.clock())
         is_correction = bool(
             re.match(
@@ -765,9 +759,8 @@ class DialogueManager:
             message, re.I,
         ):
             detour = self._detour_turn(message, question, excluded_intents={"BOOK", "GOODBYE"})
-            # A modal question with booking details may be an unclear correction.
-            # Preserve real QA answers; do not let fuzzy social/history matches
-            # silently dismiss a possible change to the current draft.
+            # A question with booking details may be a correction.
+            # Keep genuine QA answers and clarify other possible changes.
             modal_with_details = bool(
                 extraction.entities
                 and re.match(r"^(?:can|could|would|will|is|are)\b", message, re.I)
@@ -796,8 +789,7 @@ class DialogueManager:
                 action="reprompt",
             )
 
-        # Any message with booking details (including "yes but 8pm") is a
-        # correction, not consent. Slot collection validates it again.
+        # Treat "yes but 8pm" as a change, not approval.
         if extraction.entities:
             before = dict(self.session.frame.slots) if self.session.frame else {}
             update = self._check_draft_conflict(collect_details(
@@ -836,7 +828,7 @@ class DialogueManager:
         question = self.session.pending_question
         assert question is not None
 
-        # 1. Resolve an outstanding decision about abandoning or switching tasks.
+        # Resolve a pending task or discard choice.
         if question.on_resolve == "confirm_discard":
             command = message.casefold().strip(" .!?")
             if command in AFFIRMATIONS and not message.endswith("?"):
@@ -898,8 +890,8 @@ class DialogueManager:
 
             return self._reprompt(message, question)
 
-        # 2. Handle cancellation and availability requests without losing the draft.
-        # Only direct cancellation requests may interrupt the active draft.
+        # Handle cancellation and availability without losing the draft.
+        # Only direct cancellation requests can interrupt it.
         cancellation = (
             cancellation_kind(message)
             if self.session.frame is not None else None
@@ -947,16 +939,16 @@ class DialogueManager:
                 action="intent_response",
             )
 
-        # 3. Route replies to the active slot or confirmation handler.
+        # Handle the current slot or confirmation.
         if question.kind == "slot":
             return self._handle_booking_slot(message, question)
         if question.kind == "confirm":
             return self._handle_booking_draft(message, question)
 
-        # 4. Resolve top-level intent choices only when no draft is bypassed.
-        # A fresh explicit booking request resolves a top-level intent choice.
-        # Pass the original message to collection, preserving every supplied slot.
-        # Never bypass an active draft, cancellation choice or confirmation.
+        # Resolve top-level intent choices.
+        # A new booking request can resolve a top-level choice.
+        # Pass all supplied details to slot collection.
+        # Do not bypass an active draft or confirmation.
         if (question.kind == "choice" and question.on_resolve == "route_intent"
                 and self.session.frame is None and self._explicit_booking_request(message)):
             self.session.awaiting_name = False
@@ -982,8 +974,8 @@ class DialogueManager:
                 action="resolve_choice",
             )
 
-        # 5. Handle contextual detours and reprompt if the choice is unresolved.
-        # An ordinal that was not offered is not a general QA question.
+        # Handle detours or ask again.
+        # Do not send unoffered options to QA.
         if CONTEXT_REFERENCE.fullmatch(message.casefold().strip(" .!?")):
             return self._reprompt(message, question)
 
@@ -1020,7 +1012,7 @@ class DialogueManager:
 
         command = message.casefold().strip(" .!?")
 
-        # Universal commands always outrank pending-question answers.
+        # Handle global commands first.
         if command in EXIT_PHRASES | DISCARD_PHRASES | RESET_PHRASES:
             self.session.awaiting_name = False
             had_booking = self.session.frame is not None
@@ -1066,19 +1058,17 @@ class DialogueManager:
                 action="intent_response",
             )
 
-        # Plain stop words end a draft. Checked before pending answers so that
-        # "stop" is never read as a slot value or a confirmation.
+        # Check stop commands before pending slot replies.
         if command in DRAFT_CANCEL_PHRASES:
             self.session.awaiting_name = False
             return self._cancel_draft(message)
 
-        # Context tracking: describe the draft without changing it.
+        # Show the draft without changing it.
         if DRAFT_QUERY.fullmatch(command):
             self.session.awaiting_name = False
             return self._draft_status(message)
 
-        # A quantity greater than one is outside the single-court transaction
-        # model. Do not silently collapse it into a one-court reservation.
+        # Only one court can be booked at a time.
         multiple_courts = re.search(
             r"\b(?:0*[2-9]\d*|0*[1-9]\d+|two|three|four|five|six|seven|eight|nine|ten|multiple|several)\s+"
             r"(?:(?:tennis|badminton)\s+)?courts\b", message, re.I,
@@ -1090,8 +1080,7 @@ class DialogueManager:
         ):
             self.session.awaiting_name = False
             if self.session.frame is not None:
-                # Keep the draft but make the scope explicit. Never treat the
-                # multiple-court request as a confirmation or slot correction.
+                # Keep the draft and explain the one-court limit.
                 question = self.session.pending_question
                 reminder = (" Your previous single-court draft is unchanged. "
                             + self._question_prompt(question)) if question else ""
@@ -1142,12 +1131,11 @@ class DialogueManager:
         if command in {"badmington", "tenis"}:
             return self._start_booking(message)
 
-        # Explicit booking requests have priority over similarity-based intent
-        # ambiguity. Do not mistake a complete court request for a new choice.
+        # Handle explicit booking requests before intent matching.
         if self._explicit_booking_request(message) or self._implicit_booking_request(message):
             return self._start_booking(message)
 
-        # Explicit requests to move an existing reservation are not cancellation.
+        # Keep rescheduling separate from cancellation.
         if re.search(r"\b(?:move|reschedule|modify|change)\b.*\b(?:booking|reservation)\b", message, re.I):
             return DialogueTurn(
                 response=respond("MODIFY_BOOKING", message, self.session.name),
@@ -1173,8 +1161,8 @@ class DialogueManager:
             )
 
         if result.status == "ambiguous":
-            # Both social intents are reversible and harmless. A neutral reply
-            # is cheaper than a clarification turn; transactional ambiguity is not.
+            # Use a neutral reply for ambiguous small talk.
+            # Clarify ambiguous booking requests instead.
             if set(result.alternatives) == {"GREETING", "SMALL_TALK"}:
                 person = f", {self.session.name}" if self.session.name else ""
                 return DialogueTurn(
@@ -1193,7 +1181,7 @@ class DialogueManager:
                 action="clarify",
             )
 
-        # A fuzzy goodbye must not accidentally end the session.
+        # Do not exit on a fuzzy goodbye match.
         if result.intent == "GOODBYE":
             return DialogueTurn(
                 response="If you'd like to leave, say 'goodbye' or 'exit'.",

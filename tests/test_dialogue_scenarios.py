@@ -12,7 +12,7 @@ from engine.qa_retriever import QARetriever
 from engine.session import DialoguePhase
 
 
-# Scenarios that the current Phase 3 implementation should pass.
+# Scenarios for the Phase 3 implementation.
 CURRENT_SCENARIOS = {
     "no_context": [
         {
@@ -88,7 +88,7 @@ CURRENT_SCENARIOS = {
 }
 
 
-# Known defects: these tests should fail until the bugs are fixed.
+# Known defects under test.
 KNOWN_FAILURES = {
     "cold_reference": {
         "name": "Reference without context must not reach QA",
@@ -106,7 +106,7 @@ KNOWN_FAILURES = {
 }
 
 
-# Future acceptance scenarios, deliberately skipped for now.
+# Future acceptance scenarios (skipped).
 FUTURE_SCENARIOS = {
     "slot_answers": {
         "name": "Collect booking details",
@@ -236,7 +236,7 @@ class TestDialogueScenarios(unittest.TestCase):
     def test_current_termination(self):
         self.run_category("termination")
 
-    # The cold-reference QA regression is fixed. Contextual choice resolution remains pending.
+    # Cold-reference QA is fixed; choice resolution remains pending.
 
     def test_cold_reference_requires_context(self):
         self.run_scenario(
@@ -250,7 +250,7 @@ class TestDialogueScenarios(unittest.TestCase):
             use_subtests=False
         )
 
-    # End-to-end dialogue scenarios; the confirmation scenario is now live.
+    # End-to-end dialogue scenarios.
 
     def test_future_slot_answers(self):
         self.run_scenario(FUTURE_SCENARIOS["slot_answers"])

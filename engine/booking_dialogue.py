@@ -67,7 +67,7 @@ def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionR
                  now: datetime, correcting: bool, spoken_period: str | None,
                  rejected_past: bool) -> None:
     """Update booking details without guessing unclear changes."""
-    # Fill duration before time so duration may disambiguate "at 9".
+    # Fill duration first to help resolve times like "at 9".
     for slot in ("sport", "date", "duration", "start_time"):
         matches = [entity for entity in result.entities if entity.slot == slot]
         if slot == "date" and rejected_past:
@@ -79,8 +79,7 @@ def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionR
         entity = matches[0]
         value = entity.value if entity.status == "resolved" else None
 
-        # Use booking policy to remove impossible AM/PM interpretations.
-        # Only make the choice when exactly one candidate is bookable.
+        # Use booking rules to resolve AM/PM only if one option is valid.
         if slot == "start_time" and entity.status == "ambiguous" and entity.candidates:
             candidate_date = frame.slots["date"]
             if isinstance(candidate_date, str):
@@ -116,8 +115,7 @@ def _merge_slots(session: SessionState, frame: BookingFrame, result: ExtractionR
 
 def _validate_slots(frame: BookingFrame, now: datetime) -> str:
     """Remove invalid details and explain the first problem."""
-    # Enforce basic booking rules before presenting a draft for confirmation.
-    # The booking service checks these rules and court availability again on 'yes'.
+    # Validate the draft now; recheck when the user confirms.
     policy = BOOKING_POLICY
     validation_notice = ""
     date_value = frame.slots["date"]
@@ -206,7 +204,7 @@ def collect_details(
     force_correction: bool = False,
 ) -> BookingUpdate:
     """Add booking details and leave unclear values unresolved."""
-    # 1. Initialise or reuse the draft before extracting booking details.
+    # Create or reuse the draft.
     frame = session.frame
     if frame is None:
         frame = BookingFrame()
@@ -218,7 +216,7 @@ def collect_details(
         repair is not None and frame.slots[repair] is not None
         and text.casefold().strip(" .!?") in KEEP_PHRASES
     ):
-        # The user chose to keep the detail they were asked to change.
+        # Keep the previous value if the user asks.
         session.required_repair = None
     question = session.pending_question
     expecting_time = bool(question and question.kind == "slot" and question.expected == "start_time")
@@ -233,25 +231,22 @@ def collect_details(
     if rejected_past:
         session.required_repair = "date"
     if result.entities:
-        # New booking details make any earlier suggested times out of date.
+        # Clear outdated time suggestions.
         frame.offered_alternatives = ()
-    # 2. Distinguish corrections from ordinary slot filling.
+    # Identify corrections.
     explicit_correction = re.search(
         r"\b(?:make it|change(?: it)? to|move(?: it)? to|actually|instead|rather|yes but)\b",
         text, re.IGNORECASE,
     ) is not None
-    # In the confirmation stage, a newly offered value is a correction even
-    # without "make it". An unclear correction clears the slot here; the old
-    # value is restored after validation and asked about again.
-    # The dialogue manager can recognise a question-shaped correction too.
+    # Treat new details during confirmation as corrections.
+    # Restore valid old values after checking the change.
     correcting = force_correction or explicit_correction or (
         session.phase == DialoguePhase.AWAITING_CONFIRMATION
         and bool(result.entities)
         and not text.rstrip().endswith("?")
     )
 
-    # The duration question explicitly offers 1 or 2 hours, so these short
-    # replies are unambiguous ONLY when answering that particular question.
+    # Accept "1" or "2" only when asking for duration.
     question = session.pending_question
     if (
         question is not None and question.kind == "slot"
@@ -261,7 +256,7 @@ def collect_details(
         if short_answer in {"1", "one", "2", "two"}:
             frame.slots["duration"] = 60 if short_answer in {"1", "one"} else 120
 
-    # 3. Merge recognised slots and revalidate the combined draft.
+    # Merge and validate the slots.
     _merge_slots(session, frame, result, text, now=now, correcting=correcting,
                  spoken_period=spoken_period, rejected_past=rejected_past)
     validation_notice = _validate_slots(frame, now)
@@ -269,8 +264,7 @@ def collect_details(
     if frame.slots["start_time"] is not None:
         frame.time_period = None
 
-    # An invalid or unclear change must not delete a valid detail. Keep the
-    # old value, but ask about it again so 'yes' cannot confirm by accident.
+    # Keep valid old details but resolve the change before booking.
     restored = _restore_cleared_slots(frame, previous, now)
     if restored and session.required_repair is None:
         session.required_repair = restored[0]
@@ -278,7 +272,7 @@ def collect_details(
     changed = frame.slots != previous
     missing = session.required_repair or next((key for key in SLOT_ORDER if frame.slots[key] is None), None)
 
-    # 4. A complete draft still requires explicit confirmation.
+    # Ask for explicit confirmation.
     if missing is None:
         session.phase = DialoguePhase.AWAITING_CONFIRMATION
         session.pending_question = PendingQuestion(
@@ -295,7 +289,7 @@ def collect_details(
             action="start_booking" if initial else "await_confirmation",
         )
 
-    # 5. Ask for the first unresolved slot and track repeated attempts.
+    # Ask for the first unresolved slot.
     session.phase = DialoguePhase.COLLECTING
     prior = session.pending_question
     if (
@@ -309,7 +303,7 @@ def collect_details(
         )
     session.pending_question = prior
 
-    # 6. Explain invalid or ambiguous input before repeating the prompt.
+    # Explain the problem before asking again.
     problem = next(
         (entity for entity in result.entities
          if entity.slot == missing and entity.status != "resolved"),
@@ -370,7 +364,7 @@ def collect_details(
             notice = "I couldn't use that value. "
     if not changed and not result.entities and text.strip() and missing == "start_time":
         notice = "I couldn't recognise a start time. " + notice
-    # Say which old value is still in the draft and how to keep it.
+    # Show the old value and how to keep it.
     kept_notice = keep_hint = ""
     if missing == session.required_repair and frame.slots[missing] is not None:
         if not notice and any(entity.slot == missing for entity in result.entities):
@@ -391,7 +385,7 @@ def collect_details(
     if prior.attempts >= 3:
         notice += "You can type 'start over' to abandon the draft. "
 
-    # Repeat collected facts as implicit confirmation, and show progress.
+    # Repeat known details and show progress.
     if changed and not rejected_past and not validation_notice and problem is None:
         known = understood_details(frame.slots)
         if known:

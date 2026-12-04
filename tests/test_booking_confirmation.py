@@ -102,7 +102,7 @@ class TestBookingConfirmation(unittest.TestCase):
     def test_ambiguous_time_correction_cannot_commit_stale_time(self):
         self.start()
         turn = self.bot.process("at 8")
-        # The old time stays in the draft but cannot be confirmed yet.
+        # Keep the old time until the change is resolved.
         self.assertEqual(self.bot.session.frame.slots["start_time"], "18:00")
         self.assertEqual(self.bot.session.required_repair, "start_time")
         self.assertEqual(self.bot.session.phase, DialoguePhase.COLLECTING)
@@ -117,7 +117,7 @@ class TestBookingConfirmation(unittest.TestCase):
         self.assertEqual(len(self.service.list_bookings("Alex")), 1)
 
     def test_booked_courts_are_rechecked_at_confirmation(self):
-        # Another user occupies all courts after the draft is assembled.
+        # Fill all courts after the draft is ready.
         self.start()
         self.service.create_booking(
             "Beth",
@@ -134,7 +134,7 @@ class TestBookingConfirmation(unittest.TestCase):
         self.assertIsNotNone(self.bot.session.frame)
         self.assertEqual(self.bot.session.phase, DialoguePhase.AWAITING_CONFIRMATION)
 
-        # A revised time can still be explicitly confirmed.
+        # Confirm the revised time.
         self.bot.process("make it 8pm")
         result = self.bot.process("yes")
         self.assertEqual(result.action, "confirm_booking")

@@ -53,7 +53,7 @@ class QuestionShapedCorrectionTests(unittest.TestCase):
         bot, turn = converse(DRAFT + ["what are stocks and bonds?"])
         self.assertEqual(bot.session.frame.slots["start_time"], "17:00")
         self.assertIn("Reply 'yes' to book", turn.response)
-        # A time mentioned in a question is not necessarily a correction.
+        # A time in a question is not always a correction.
         bot, _ = converse(DRAFT + ["why did you change the time to 7pm?"])
         self.assertEqual(bot.session.frame.slots["start_time"], "17:00")
 
@@ -193,7 +193,7 @@ class ModalAndRangeTests(unittest.TestCase):
         for message in ("between 6 and 7pm", "before 7pm", "could it be at 6 to 7pm?"):
             with self.subTest(message=message):
                 bot, _ = converse(DRAFT + [message])
-                # The old valid time is kept, but must be resolved before booking.
+                # Keep the old time but resolve the correction first.
                 self.assertEqual(bot.session.frame.slots["start_time"], "17:00")
                 self.assertEqual(bot.session.required_repair, "start_time")
                 self.assertEqual(bot.session.pending_question.expected, "start_time")

@@ -68,7 +68,7 @@ def availability_update(session: SessionState, service: BookingService,
         sport, day, start, length, owner=session.name)]
     if available and not complete:
         if len(available) == 1:
-            # A sole option is a proposal, not consent to book it.
+            # Ask before accepting the only available duration.
             length = available[0]
             session.pending_question.on_resolve = f"accept_duration_{length}"
             return BookingUpdate(
@@ -86,8 +86,8 @@ def availability_update(session: SessionState, service: BookingService,
             f"Yes, a court is available for {booking_summary(slots)}. "
             "No reservation has been made. Reply 'yes' to book, or 'discard draft' to stop.",
             update.action)
-    # Without a specified duration, offer slots that support at least one hour.
-    # Check the actual chosen duration again once supplied.
+    # If duration is missing, offer times for at least one hour.
+    # Check again once the duration is known.
     alternatives = service.suggest_alternative_times(
         sport, day, start, duration if complete else 60, owner=session.name)
     frame.offered_alternatives = alternatives

@@ -2,7 +2,7 @@
 
 import re
 
-# Anchored affirmative request prefixes, not arbitrary mentions of booking.
+# Match requests that begin with a booking phrase.
 BOOKING_REQUEST_PATTERN = re.compile(
     r"^(?:(?:hi|hello|hey|hiya)(?:\s+there)?|good\s+(?:morning|afternoon|evening))?[\s,!.]*"
     r"(?:please\s+)?"
@@ -14,8 +14,8 @@ BOOKING_REQUEST_PATTERN = re.compile(
 )
 
 
-# A constrained new-booking opener, rather than any mention of a sport.
-# The dialogue manager also checks the remaining text and extracted slots.
+# Match possible booking openers.
+# Check the rest of the message in the dialogue manager.
 IMPLICIT_BOOKING_PATTERN = re.compile(
     r"^(?:(?:hi|hello|hey|yo|hiya)[!,.]?\s+)?"
     r"(?:please\s+)?"
@@ -28,8 +28,7 @@ IMPLICIT_BOOKING_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Words that can remain after the recognised entity spans are removed.
-# Restrict this rule to booking-shaped requests, not sports-related QA.
+# Allow only booking-related words outside the extracted slots.
 BOOKING_CONNECTORS = frozenset({
     "court", "please", "on", "at", "for", "a", "an", "the", "in",
     "around", "about", "of", "and", "this", "next", "tmrw",

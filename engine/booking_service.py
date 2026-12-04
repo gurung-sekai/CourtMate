@@ -185,7 +185,7 @@ class BookingService:
             self.policy.closing_time.hour * 60
             + self.policy.closing_time.minute
         )
-        # Every offered time must start on the hour and finish by closing.
+        # Only offer times within opening hours and on the hour.
         first_hour = (opening + 59) // 60
         last_hour = (closing - duration) // 60
         nearby = []
@@ -199,7 +199,7 @@ class BookingService:
                 nearby.append(candidate)
 
         requested = _minutes(start_time)
-        # Prefer the closest time; offer a later time first if equally close.
+        # Offer the nearest time first; prefer later times on a tie.
         nearby.sort(key=lambda candidate: (
             abs(_minutes(candidate) - requested),
             _minutes(candidate) < requested,
@@ -271,7 +271,7 @@ class BookingService:
         duration = slots["duration"]
         available = self.find_available(sport, day, start, duration)
 
-        # Store an immutable snapshot, not the caller's mutable booking frame.
+        # Save a copy of the details, not the editable draft.
         booking = BookingRecord(
             booking_id=f"CM{self._next_id:04d}",
             owner=owner.strip(),

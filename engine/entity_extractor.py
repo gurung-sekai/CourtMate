@@ -45,7 +45,7 @@ class ExtractionResult:
 
 # COMP3074 Lecture 3: rule-based NLP using regular expressions.
 # Python re reference: https://docs.python.org/3.13/library/re.html
-# The longer sport name must be matched before the shorter word "tennis".
+# Match the longer sport name before "tennis".
 SPORT_PATTERN = re.compile(
     r"\b(?:table[\s-]+tennis|badminton|badmington|tennis|tenis|squash)\b",
     re.IGNORECASE,
@@ -56,7 +56,7 @@ SUPPORTED_SPORTS = {"badminton", "tennis"}
 def extract_sports(text: str) -> tuple[EntityMatch, ...]:
     """Find whole sport names, including unsupported sports."""
     matches = list(SPORT_PATTERN.finditer(text))
-    # Negated alternatives and repeated mentions are not conflicting sports.
+    # Ignore negated or repeated sport names.
     positive = [
         match for match in matches
         if not re.search(r"\b(?:not|no|instead of)\s*$",
@@ -99,10 +99,9 @@ def extract_sports(text: str) -> tuple[EntityMatch, ...]:
     return tuple(entities)
 
 
-# UK dates: "21/11", "21 November", "November 21", "the 21st",
-# relative dates ("next Friday", "last week", "3 days ago") and complete idioms.
+# Supported UK dates and relative date phrases.
 DATE_PATTERN = re.compile(
-    # Longest idioms first: otherwise "day after tomorrow" becomes tomorrow.
+    # Match "day after tomorrow" before "tomorrow".
     r"\b(?P<after_tomorrow>(?:the\s+)?day\s+after\s+tomorrow)\b"
     r"|\b(?P<week_relative>(?:(?:a|one)\s+week\s+(?:today|tomorrow)|(?:today|tomorrow)\s+week))\b"
     r"|\b(?P<week_on_weekday>(?:a|one)\s+week\s+on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b"
@@ -157,7 +156,7 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
             weekday = WEEKDAYS[relative.split()[-1] if match.group("week_on_weekday") else relative.split()[0]]
             resolved_date = now.date() + timedelta(days=(weekday - now.weekday()) % 7 + 7)
         elif match.group("last_week") is not None:
-            # A past week is not one particular date.
+            # A past week does not identify a specific date.
             past_reference = True
         elif match.group("past_relative") is not None:
             resolved_date = now.date() - timedelta(days=1)
@@ -168,8 +167,7 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
             resolved_date = now.date() - timedelta(days=days_back)
             past_reference = True
         elif match.group("ago_count") is not None:
-            # Very large numeric references still denote the past; avoid integer
-            # conversion and date underflow on deliberately malformed inputs.
+            # Avoid integer overflow or invalid dates for huge past references.
             raw = match.group("ago_count").lstrip("0") or "0"
             multiplier = 7 if match.group("ago_unit").casefold().startswith("week") else 1
             if len(raw) <= 7:
@@ -184,9 +182,8 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
         elif match.group("weekday") is not None:
             spoken = match.group("weekday").casefold().split()
             desired = WEEKDAYS[spoken[-1]]
-            # "Next Monday" refers to the following Monday–Sunday calendar week.
-            # Adding seven to the modulo result incorrectly skips a week when
-            # the requested weekday precedes the reference weekday.
+            # "Next Monday" means Monday of the next calendar week.
+            # Do not skip an extra week if Monday has already passed.
             if len(spoken) == 2:
                 days_ahead = 7 - now.weekday() + desired
             else:
@@ -199,8 +196,7 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
             explicit_year = match.group("year")
 
             if match.group("ordinal_day") is not None:
-                # Bare ordinals mean the next occurrence of that day number,
-                # not the same month next year (e.g. 5th Nov -> 5th Dec).
+                # Use the next occurrence of a bare day number (e.g. "5th").
                 month_index = now.year * 12 + now.month - 1
                 for offset in range(12):
                     index = month_index + offset
@@ -259,10 +255,10 @@ def extract_dates(text: str, now: datetime) -> tuple[EntityMatch, ...]:
     return tuple(entities)
 
 
-# Example: 'tomorrow evening' supplies a period, not a clock time.
+# "Tomorrow evening" gives a period, not a time.
 VAGUE_TIME_PATTERN = re.compile(r"\b(?:morning|afternoon|evening|tonight)\b", re.IGNORECASE)
 
-# Periods constrain a supplied clock hour; they never supply one themselves.
+# Use periods only to narrow down a supplied hour.
 PERIOD_HOURS = {
     "morning": range(0, 12),
     "afternoon": range(12, 18),
@@ -290,8 +286,8 @@ HOUR_WORDS = {
     )
 }
 
-# Examples: 'half six', 'noon', '18:00', '6.30pm', 'at 7'.
-# Named groups preserve which format supplied the hour and minute.
+# Examples: "half six", "noon", "18:00", "6.30pm", "at 7".
+# Named groups identify the time format.
 TIME_PATTERN = re.compile(
     r"\b(?P<half>half\s+(?:past\s+)?"
     r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2}))\b"
@@ -299,10 +295,9 @@ TIME_PATTERN = re.compile(
     r"|(?<![\w/])(?P<colon_hour>\d{1,2}):(?P<minute>\d{2})"
     r"\s*(?P<colon_suffix>am|pm)?\b"
     r"|(?<![\w/])(?P<dot_hour>\d{1,2})\.(?P<dot_minute>\d{2})\s*(?P<dot_suffix>am|pm)\b"
-    # Bare dotted 24-hour notation only when the hour has two digits and
-    # the token is not part of a duration (e.g. 18.00, not 1.50 hours).
+    # Allow dotted 24-hour times, but not decimal durations.
     r"|(?<![\w/.])(?P<dot24_hour>\d{2})\.(?P<dot24_minute>\d{2})\b(?!\s*(?:hours?|hrs?|minutes?|mins?|h)\b)"
-    # Compact 24-hour time is restricted to an explicit time cue or reply.
+    # Accept compact times only with a time cue or prompt.
     r"|\bat\s+(?P<compact_hour>\d{2})(?P<compact_minute>\d{2})\b"
     r"|(?<![\w/])(?P<ampm_hour>\d{1,2})\s*(?P<ampm_suffix>am|pm)\b"
     r"|\b(?:make\s+it|change\s+to|move\s+to)\s+(?P<change_hour>\d{1,2})\b(?!\s*(?:am|pm|:|\.\d|h\b|hrs?\b|hours?\b|mins?\b|minutes?\b))"
@@ -322,11 +317,11 @@ def extract_times(
 ) -> tuple[EntityMatch, ...]:
     """Read times and use the known time period to clarify unclear hours."""
     entities = []
-    # 1. Derive a period constraint without inventing an exact time.
+    # Find the time period without guessing the hour.
     explicit_period = time_period(text)
     competing_periods = bool(VAGUE_TIME_PATTERN.search(text)) and explicit_period is None
     period = explicit_period or (None if competing_periods else period_hint)
-    # Bare four-digit clock replies are only meaningful in the time slot.
+    # Accept bare four-digit times only when asking for time.
     if expected_time and re.fullmatch(r"\s*\d{4}\s*[.!]?\s*", text):
         match = re.search(r"\d{4}", text)
         hour, minute = int(match.group()[:2]), int(match.group()[2:])
@@ -334,7 +329,7 @@ def extract_times(
         return (EntityMatch("start_time", match.group(), match.span(),
                             format_time(hour, minute) if valid else None,
                             "resolved" if valid else "invalid"),)
-    # Bare numbers are clock replies only when the dialogue asks for a time.
+    # Accept bare numbers only when asking for time.
     if expected_time and re.fullmatch(r"\s*\d{1,2}\s*[.!]?\s*", text):
         bare = re.search(r"\d{1,2}", text)
         hour = int(bare.group())
@@ -356,9 +351,9 @@ def extract_times(
             "That hour does not match the requested period." if not candidates else None,
         ),)
 
-    # 2. Detect ranges and alternatives before individual times.
-    # Time ranges and bounds are not exact start times; ask for clarification.
-    # A clock marker distinguishes these from ranges of durations or dates.
+    # Check ranges and alternatives before single times.
+    # Ask for an exact start time.
+    # Use clock markers to distinguish time ranges from durations and dates.
     range_pattern = re.compile(
         r"\bfrom\s+\d{1,2}(?::\d{2})?\s+(?:to|until|-)\s+"
         r"\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b"
@@ -378,8 +373,8 @@ def extract_times(
             value=None, status="ambiguous",
         ))
 
-    # A shared suffix in "6 or 7pm" applies to both hours. Keep the
-    # alternatives explicit rather than silently selecting the last clock.
+    # In "6 or 7pm", apply pm to both options.
+    # Keep both options for clarification.
     shared_suffix = re.compile(
         r"(?<![\w/])(?:at\s+)?(\d{1,2})\s+or\s+(\d{1,2})\s*(am|pm)\b", re.I
     )
@@ -402,7 +397,7 @@ def extract_times(
             "Please choose one period and start time." if competing_periods else None,
         ))
 
-    # 3. Interpret individual clock expressions outside those spans.
+    # Parse individual times outside matched ranges.
     for match in TIME_PATTERN.finditer(text):
         if any(rng.start() <= match.start() < rng.end() for rng in (*ranges, *alternatives)):
             continue
@@ -500,9 +495,8 @@ def extract_times(
             )
         )
 
-    # 4. Preserve unresolved periods and conflicting clock candidates.
-    # A period of the day is contextual information, not a bookable clock time.
-    # Keep its source span and ambiguity so the dialogue can ask a useful question.
+    # Keep unresolved periods and conflicting times.
+    # Preserve the original text for clarification.
     if not entities:
         for match in VAGUE_TIME_PATTERN.finditer(text):
             entities.append(EntityMatch(
@@ -532,7 +526,7 @@ AMOUNT_WORDS = {
     "eight": 8, "nine": 9, "ten": 10,
 }
 
-# Reuse the same alternatives without broadening the existing regex vocabulary.
+# Reuse the same supported alternatives.
 NUMBER_WORD = r"\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten"
 MINUTE_NUMBER_WORD = r"\d+|one|two|three|four|five|six|seven|eight|nine|ten"
 RANGE_NUMBER_WORD = r"\d+|one|two|three|four|five"
@@ -547,15 +541,14 @@ DURATION_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Match compound durations first, so their two quantities cannot overlap
-# with separate duration matches.
+# Match compound durations before their separate parts.
 DURATION_RANGE_PATTERN = re.compile(
     rf"(?<!\w)(?:{RANGE_NUMBER_WORD})\s*(?:-|–|—|to)\s*"
     rf"(?:{RANGE_NUMBER_WORD})\s*(?:hours?|hrs?|minutes?|mins?)\b",
     re.IGNORECASE,
 )
 
-# Shared-unit alternatives ("1 or 2 hours") must never become a firm duration.
+# Ask which duration the user means in "1 or 2 hours".
 DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN = re.compile(
     rf"(?<!\w)(?:{NUMBER_WORD})"
     r"\s+or\s+"
@@ -613,7 +606,7 @@ COMPOUND_DURATION_PATTERN = re.compile(
 def parse_duration_amount(text: str) -> int:
     """Convert digits or number words to an integer."""
     text = text.casefold()
-    # Cap huge input before converting; any such duration fails policy validation.
+    # Limit huge numbers before converting them.
     if text.isdecimal():
         significant = text.lstrip("0") or "0"
         return int(significant) if len(significant) <= 9 else 10**9
@@ -630,7 +623,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
     """Read booking lengths in minutes without counting text twice."""
     entities = []
 
-    # 1. Preserve ambiguous ranges and incomplete expressions first.
+    # Keep ranges and incomplete durations unresolved.
     for pattern in (
         DURATION_RANGE_PATTERN, DURATION_SHARED_UNIT_ALTERNATIVE_PATTERN,
         DURATION_ALTERNATIVE_PATTERN, INCOMPLETE_DURATION_PATTERN,
@@ -643,9 +636,9 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
                 value=None, status="ambiguous",
             ))
 
-    # 2. Parse decimal durations exactly, before overlapping simple patterns.
-    # Parse exact minute values without rounding or converting enormous integers.
-    # Policy validation, not ambiguity handling, rejects unsupported durations.
+    # Parse decimal durations before simple ones.
+    # Convert to exact minutes without rounding.
+    # Reject unsupported durations during validation.
     for match in DECIMAL_DURATION_PATTERN.finditer(text):
         if _overlaps(match, entities):
             continue
@@ -665,7 +658,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
             reason=None if valid else "Bookings are 1 or 2 hours.",
         ))
 
-    # 3. Interpret half-hour and compound expressions as a single span.
+    # Match compound and half-hour durations as one expression.
     for pattern in (SPOKEN_HALF_DURATION_PATTERN, HALF_ADDED_DURATION_PATTERN):
         for match in pattern.finditer(text):
             if _overlaps(match, entities):
@@ -691,7 +684,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
             )
         )
 
-    # 4. Extract simple durations only from previously unused spans.
+    # Extract simple durations from unused text.
     occupied_entities = entities.copy()
     for match in DURATION_PATTERN.finditer(text):
         if _overlaps(match, occupied_entities):
@@ -713,7 +706,7 @@ def extract_durations(text: str) -> tuple[EntityMatch, ...]:
             )
         )
 
-    # 5. Distinct resolved values represent ambiguity, not a choice to guess.
+    # Ask for clarification when durations conflict.
     options = tuple(sorted({
         entity.value for entity in entities if entity.value is not None
     }))

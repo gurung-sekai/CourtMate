@@ -11,7 +11,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-# Gold slot values, including expected ambiguity and missing information.
+# Expected slots, including missing or ambiguous values.
 GOLD = {
     "V031": ("badminton", "tomorrow", "18:00", 60),
     "V032": ("tennis", "next_wednesday", "09:00", 120),
@@ -47,7 +47,7 @@ def main():
         cases = {r["case_id"]: r for r in csv.DictReader(f, delimiter="\t")}
     qa = QARetriever(root / "data/COMP3074-CW1-Dataset.csv")
     matcher = build_matcher(root, qa)
-    # Repeat entity checks on seven fixed dates to test relative-date interpretation.
+    # Test relative dates using seven fixed dates.
     entity_rows = []
     for offset in range(7):
         now = datetime(2026, 11, 23, 14, tzinfo=timezone.utc) + timedelta(days=offset)
@@ -64,7 +64,7 @@ def main():
                     else "resolved"
                 )
                 matches = [e for e in actual.entities if e.slot == slot]
-                # Match both the expected slot status and its value or candidates.
+                # Check the slot status and value or candidates.
                 if status == "missing":
                     correct = not matches
                 elif status == "ambiguous":
@@ -94,7 +94,7 @@ def main():
                     correct=correct,
                     silent_wrong_resolution=silent,
                 ))
-    # Compare retrieved question text with the annotated source, not world truth.
+    # Check the retrieved question against the annotated source.
     qa_rows = []
     now = datetime(2026, 11, 25, 14, tzinfo=timezone.utc)
     for case_id, source in QA_IDS.items():
@@ -122,7 +122,7 @@ def main():
             routed=routed,
             action=turn.action,
         ))
-    # Aggregate extraction and routing outcomes separately.
+    # Report extraction and routing separately.
     def stats(rows):
         return dict(
             n=len(rows),

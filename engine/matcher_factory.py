@@ -15,7 +15,7 @@ def build_matcher(
 
     intents_file = Path(project_root) / "domain" / "intents.json"
 
-    # Use dataset questions to reduce misleading intent matches.
+    # Use QA questions to reduce false intent matches.
     background_questions = [
         row["Question"] for row in qa_retriever.records
     ]

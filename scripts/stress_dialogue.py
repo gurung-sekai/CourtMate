@@ -58,7 +58,7 @@ def run(per_state: int = 712, seed: int = 3074) -> int:
             snapshot = deepcopy(bot.session)
             for index in range(per_state):
                 bot.session = deepcopy(snapshot)
-                # Do not let a previous synthetic turn affect inventory in later cases.
+                # Reset inventory between synthetic cases.
                 bot.booking_service._bookings.clear()
                 bot.booking_service._next_id = 1
                 message = edge[index] if index < len(edge) else " ".join(

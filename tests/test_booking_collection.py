@@ -54,8 +54,7 @@ class TestBookingCollection(unittest.TestCase):
 
     def test_ordinal_month_rollover_integrates_with_dialogue(self):
         turn = self.bot.process("Book tennis on the 2nd at 7pm for an hour")
-        # The extractor understands 2 December, but the 14-day policy
-        # correctly rejects it rather than retaining an invalid draft.
+        # Reject 2 December because it is outside the 14-day window.
         self.assertIsNone(self.bot.session.frame.slots["date"])
         self.assertEqual(self.bot.session.pending_question.expected, "date")
         self.assertIn("14 days", turn.response)
@@ -249,29 +248,29 @@ class TestBookingCollection(unittest.TestCase):
         self.assertIsNone(self.bot.session.frame)
 
     def test_cancel_request_during_draft_requires_clarification(self):
-        # Start an unfinished booking.
+        # Start a draft.
         self.bot.process("Book badminton")
 
         original_draft = self.bot.session.frame
 
-        # The user asks to switch tasks.
+        # Ask to switch tasks.
         turn = self.bot.process(
             "actually I want to cancel my booking"
         )
 
-        # CourtMate must recognise the task switch.
+        # Check the task switch.
         self.assertEqual(
             turn.action,
             "clarify_task_switch"
         )
 
-        # It must not silently discard the current draft.
+        # Check that the draft is preserved.
         self.assertIs(
             self.bot.session.frame,
             original_draft
         )
 
-        # The response must distinguish the two possible intentions.
+        # Check both choices are offered.
         self.assertIn("cancel", turn.response.lower())
         self.assertIn("draft", turn.response.lower())
 
